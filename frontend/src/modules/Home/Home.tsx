@@ -23,7 +23,6 @@ import {
 import {
   clearAuthSession,
   getAuthSession,
-  normalizeAuthEmail,
   setAuthSession,
 } from "../../utils/authSession";
 import { ensureBingoGoogleBridge } from "../../utils/bingoGoogleBridge";
@@ -247,18 +246,11 @@ const Home = () => {
     if (shouldUseGoogleAuth) {
       clearLegacyLocalLoginStorage();
 
-      if (!storedSession) {
-        return;
-      }
-
-      setParticipantName(storedSession.userName);
-      setCurrentLoginId(storedSession.loginId);
-      setGoogleAccountEmail(normalizeAuthEmail(storedSession.userEmail));
-      setIsLoggedIn(true);
       return;
     }
 
-    if (!storedSession) {
+    if (!storedSession || storedSession.googleUserId) {
+      if (storedSession?.googleUserId) clearAuthSession();
       return;
     }
 
@@ -295,23 +287,9 @@ const Home = () => {
     }
   }, [copy.loadingError, openAlert, testModeEnabled]);
 
-  const applyLoginSession = useCallback(({
-    userId,
-    userName,
-    loginId,
-    userEmail,
-  }: {
-    userId: string;
-    userName: string;
-    loginId: string;
-    userEmail?: string;
-  }) => {
-    setAuthSession({
-      userId,
-      userName,
-      loginId,
-      userEmail,
-    });
+  const applyLoginSession = useCallback((session: NonNullable<ReturnType<typeof getAuthSession>>) => {
+    const { userName, loginId } = session;
+    setAuthSession(session);
     setParticipantName(userName);
     setCurrentLoginId(loginId);
     setIsLoggedIn(true);
@@ -338,7 +316,7 @@ const Home = () => {
   }, []);
 
   useEffect(() => {
-    if (!shouldUseGoogleAuth || googleAccountEmail || !isEventProfileAvailable) {
+    if (!shouldUseGoogleAuth || !isEventProfileAvailable) {
       return;
     }
 
@@ -354,7 +332,9 @@ const Home = () => {
         data: { session },
       } = await supabase.auth.getSession();
 
-      if (cancelled || !session?.user) {
+      if (cancelled) return;
+      if (!session?.user) {
+        clearCurrentSessionState();
         return;
       }
 
@@ -370,7 +350,8 @@ const Home = () => {
           navigate(eventBingoPath, { replace: true });
         }
       } catch (error) {
-        await supabase.auth.signOut();
+        if (cancelled) return;
+        clearCurrentSessionState();
         if (!cancelled) {
           openAlert(
             error instanceof Error
@@ -381,16 +362,24 @@ const Home = () => {
       }
     };
 
+    const supabase = maybeGetSupabaseClient();
+    const subscription = supabase?.auth.onAuthStateChange((_event, session) => {
+      const linked = getAuthSession();
+      if (!session || linked?.googleUserId !== session.user.id) {
+        clearCurrentSessionState();
+      }
+    }).data.subscription;
     void restoreGoogleSession();
 
     return () => {
       cancelled = true;
+      subscription?.unsubscribe();
     };
   }, [
     applyGoogleBridgeState,
     eventBingoPath,
     eventProfile.slug,
-    googleAccountEmail,
+    clearCurrentSessionState,
     isEventProfileAvailable,
     navigate,
     openAlert,
@@ -435,7 +424,6 @@ const Home = () => {
       applyGoogleBridgeState(bridgeResult);
       navigate(eventBingoPath, { replace: true });
     } catch (error) {
-      await supabase.auth.signOut();
       clearCurrentSessionState();
       openAlert(
         error instanceof Error ? error.message : copy.googleLoginError

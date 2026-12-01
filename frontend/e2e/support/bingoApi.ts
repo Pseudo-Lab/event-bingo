@@ -151,8 +151,19 @@ export const seedBingoSession = async (
   page: Page,
   { userId, userName, loginId }: SessionSeed
 ) => {
+  await page.route("**/api/auth/bingo/google", async (route) => {
+    await fulfillJson(route, { ok: true, message: "ok", user_id: userId, user_name: userName,
+      login_id: loginId, user_email: "tester@example.com", account_id: 42, is_new_user: false });
+  });
   await page.addInitScript(
     ({ seededUserId, seededUserName, seededLoginId }) => {
+      window.sessionStorage.setItem("event-bingo.supabase.auth.v1", JSON.stringify({
+        access_token: "test-google-token", refresh_token: "test-refresh-token", token_type: "bearer",
+        expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: { id: "google-test-user", email: "tester@example.com", user_metadata: {},
+          app_metadata: { provider: "google" }, aud: "authenticated", created_at: "2026-01-01" },
+      }));
+      window.sessionStorage.setItem("myGoogleUserId", "google-test-user");
       window.sessionStorage.setItem("myID", String(seededUserId));
       window.sessionStorage.setItem("myUserName", seededUserName);
       window.sessionStorage.setItem("myLoginId", seededLoginId);

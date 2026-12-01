@@ -44,6 +44,14 @@ describe("authSession", () => {
     delete (globalThis as { window?: unknown }).window;
   });
 
+  it("preserves linked identity and clears it when switching to a tester session", () => {
+    setAuthSession({ userId: "11", userName: "name", loginId: "ID", accountId: 42, googleUserId: "google-a" });
+    expect(getAuthSession()).toMatchObject({ accountId: 42, googleUserId: "google-a" });
+    setAuthSession({ userId: "12", userName: "tester", loginId: "TEST" });
+    expect(getAuthSession()).not.toHaveProperty("googleUserId");
+    expect(getAuthSession()).not.toHaveProperty("accountId");
+  });
+
   it("stores and reads the current auth session from sessionStorage", () => {
     setAuthSession({
       userId: "11",

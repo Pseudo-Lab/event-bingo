@@ -527,3 +527,16 @@ export const updateBingoDisplayName = async (userId: string, eventSlug: string, 
     }
   );
 };
+
+// Google linking always goes to the server; demo login uses its explicit tester flow.
+export const linkBingoGoogleUser = (
+  accessToken: string,
+  payload: { event_slug?: string; legacy_login_id?: string; legacy_password?: string }
+) => requestJson<BingoUserResponse & { account_id: number; is_new_user: boolean }>(
+  "/api/auth/bingo/google",
+  {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(payload),
+  }
+);

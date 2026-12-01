@@ -84,6 +84,8 @@ export type AdminEventManagerRequestReviewResult = {
 };
 
 export type AdminEvent = {
+  gameMode?: "individual" | "team";
+  teamSize?: number;
   id: number;
   slug: string;
   name: string;

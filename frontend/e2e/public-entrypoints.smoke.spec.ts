@@ -193,9 +193,9 @@ test("admin login entrypoint renders Google login guidance", async ({
   await page.goto("/admin");
 
   await expect(
-    page.getByRole("heading", { name: "Google 계정으로 관리자 로그인" }),
+    page.getByRole("heading", { name: "로그인", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Google 계정으로 로그인" }),
+    page.getByRole("button", { name: "Google로 계속하기" }),
   ).toBeVisible();
 });

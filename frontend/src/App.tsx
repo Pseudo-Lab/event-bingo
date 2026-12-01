@@ -1,4 +1,9 @@
+import { useEffect } from "react";
+import { maybeGetSupabaseClient } from "./lib/supabaseClient";
+import { clearAuthSession, getAuthSession } from "./utils/authSession";
+import { mockIsModeEnabled } from "./api/mockBingoApi";
 import "./App.css";
+import OrganizerPage from "./modules/Organizer/OrganizerPage";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import SeoMetadata from "./components/SeoMetadata.tsx";
 import Home from "./modules/Home/Home.tsx";
@@ -16,11 +21,22 @@ import {
   AdminEventSettingsPage,
   AdminMembersPage,
   AdminPoliciesPage,
-  AdminRoutesLoginPage,
 } from "./modules/Admin/AdminPortal";
 import { getAdminPath } from "./config/eventProfiles";
 
 function AppRoutes() {
+  useEffect(() => {
+    const client = maybeGetSupabaseClient();
+    const subscription = client?.auth.onAuthStateChange((_event, session) => {
+      if (mockIsModeEnabled()) return;
+      const participant = getAuthSession();
+      if (participant && (!session || participant.googleUserId !== session.user.id)) {
+        clearAuthSession();
+      }
+    }).data.subscription;
+    return () => subscription?.unsubscribe();
+  }, []);
+
   return (
     <div className="app-shell">
       <SeoMetadata />
@@ -34,13 +50,33 @@ function AppRoutes() {
           <Route path="/terms" element={<PublicTermsPage />} />
           <Route path="/privacy" element={<PublicPrivacyPage />} />
           <Route path="/bingo" element={<DemoExperiencePage />} />
-          <Route path="/admin" element={<AdminRoutesLoginPage />} />
-          <Route path="/admin/invite" element={<Navigate to={getAdminPath()} replace />} />
+          <Route path="/login" element={<OrganizerPage />} />
+          <Route path="/admin" element={<OrganizerPage />} />
+          <Route path="/organizer" element={<OrganizerPage />} />
+          <Route path="/organizer/new" element={<OrganizerPage />} />
+          <Route
+            path="/organizer/drafts/:draftId"
+            element={<OrganizerPage />}
+          />
+          <Route
+            path="/organizer/events/:eventId"
+            element={<OrganizerPage />}
+          />
+          <Route
+            path="/admin/invite"
+            element={<Navigate to={getAdminPath()} replace />}
+          />
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/members" element={<AdminMembersPage />} />
-          <Route path="/admin/applications" element={<AdminApplicationsPage />} />
+          <Route
+            path="/admin/applications"
+            element={<AdminApplicationsPage />}
+          />
           <Route path="/admin/events" element={<AdminEventSettingsPage />} />
-          <Route path="/admin/events/:adminEventId" element={<AdminEventDetailPage />} />
+          <Route
+            path="/admin/events/:adminEventId"
+            element={<AdminEventDetailPage />}
+          />
           <Route
             path="/admin/events/:adminEventId/dashboard"
             element={<AdminEventDetailPage />}
@@ -49,10 +85,16 @@ function AppRoutes() {
             path="/admin/events/:adminEventId/participants"
             element={<AdminEventDetailPage />}
           />
-          <Route path="/admin/events/:adminEventId/share" element={<AdminEventDetailPage />} />
+          <Route
+            path="/admin/events/:adminEventId/share"
+            element={<AdminEventDetailPage />}
+          />
           <Route path="/admin/policies" element={<AdminPoliciesPage />} />
           <Route path="/event/:eventSlug" element={<Home />} />
-          <Route path="/event/:eventSlug/privacy" element={<PublicEventPrivacyPage />} />
+          <Route
+            path="/event/:eventSlug/privacy"
+            element={<PublicEventPrivacyPage />}
+          />
           <Route path="/event/:eventSlug/bingo" element={<BingoGame />} />
           <Route
             path="/event/:eventSlug/admin"

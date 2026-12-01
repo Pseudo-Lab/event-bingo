@@ -98,6 +98,21 @@ test("resets the page scroll after initial keyword setup", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test("public testMode cannot bypass the pre-start countdown", async ({ page }) => {
+  await mockPublicEventProfile(page, "bingo-networking", {
+    startAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    endAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+    restrictBeforeStart: true,
+  });
+  await seedBingoSession(page, { userId: 7, userName: "테스터", loginId: "ABCD12" });
+  await mockEmptyBoardBootstrap(page, 7);
+  await page.addInitScript(() => sessionStorage.setItem("bingo.testMode", "true"));
+  await page.goto("/event/bingo-networking/bingo?testMode=1");
+  await expect(page.getByRole("heading", { name: "빙고 오픈까지 조금만 기다려 주세요" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "이름 설정" })).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("bingo.testMode"))).toBeNull();
+});
+
 test("opens name setup after waiting on the countdown screen", async ({ page }) => {
   const startAt = new Date(Date.now() + 2500).toISOString();
   const endAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();

@@ -1,47 +1,24 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const SUPABASE_STORAGE_KEY = "event-bingo.supabase.auth.v1";
-const memoryStorage = new Map<string, string>();
+const SHARED_STORAGE_MIGRATION_KEY = `${SUPABASE_STORAGE_KEY}.shared-storage`;
 
 const hasWindow = () => typeof window !== "undefined";
 
-const sessionStorageAdapter = {
-  getItem(key: string) {
-    if (!hasWindow()) {
-      return memoryStorage.get(key) ?? null;
+const migrateTabLocalSession = () => {
+  if (!hasWindow()) return;
+  try {
+    const legacy = window.sessionStorage.getItem(SUPABASE_STORAGE_KEY);
+    if (legacy && !window.localStorage.getItem(SUPABASE_STORAGE_KEY) &&
+        !window.localStorage.getItem(SHARED_STORAGE_MIGRATION_KEY)) {
+      window.localStorage.setItem(SUPABASE_STORAGE_KEY, legacy);
     }
-
-    try {
-      return window.sessionStorage.getItem(key);
-    } catch {
-      return memoryStorage.get(key) ?? null;
-    }
-  },
-  setItem(key: string, value: string) {
-    if (!hasWindow()) {
-      memoryStorage.set(key, value);
-      return;
-    }
-
-    try {
-      window.sessionStorage.setItem(key, value);
-      return;
-    } catch {
-      memoryStorage.set(key, value);
-    }
-  },
-  removeItem(key: string) {
-    if (!hasWindow()) {
-      memoryStorage.delete(key);
-      return;
-    }
-
-    try {
-      window.sessionStorage.removeItem(key);
-    } finally {
-      memoryStorage.delete(key);
-    }
-  },
+    // Keep the marker after signout: an old tab must not revive its saved token.
+    window.localStorage.setItem(SHARED_STORAGE_MIGRATION_KEY, "1");
+    window.sessionStorage.removeItem(SUPABASE_STORAGE_KEY);
+  } catch {
+    // The SDK handles browsers where persistent storage is unavailable.
+  }
 };
 
 const getEnvValue = (value: string | undefined) => value?.trim() ?? "";
@@ -59,12 +36,12 @@ export const getSupabaseClient = () => {
   }
 
   if (!supabaseClient) {
+    migrateTabLocalSession();
     supabaseClient = createClient(getSupabaseUrl(), getSupabaseAnonKey(), {
       auth: {
         autoRefreshToken: true,
         detectSessionInUrl: true,
         persistSession: true,
-        storage: sessionStorageAdapter,
         storageKey: SUPABASE_STORAGE_KEY,
       },
     });
