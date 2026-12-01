@@ -239,3 +239,64 @@ test("a test login keeps its stored name as the default", async ({ page }) => {
   await expect(nameHeading(page)).toBeVisible();
   await expect(nameInput(page)).toHaveValue("테스트 민트");
 });
+
+for (const width of [375, 1280]) {
+ for (const entry of ["home", "game"] as const) {
+  test(`${entry} event entry waits for the signed-in participant before showing a page at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await mockParticipantApi(page, [named]);
+    await mockPublicEventProfile(page, eventA);
+    await signInAs(page, named);
+    if (entry === "game") await page.evaluate(() => sessionStorage.clear());
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let requested!: () => void;
+    const requestSeen = new Promise<void>((resolve) => { requested = resolve; });
+    await page.route("**/api/auth/bingo/google", async (route) => {
+      requested();
+      await gate;
+      await route.fallback();
+    });
+    await page.goto(entry === "home" ? `/event/${eventA}` : gamePath(eventA));
+    await requestSeen;
+    try {
+      await expect(page.locator(".login-page")).toHaveCount(0);
+      if (entry === "game") await expect(page).toHaveURL(new RegExp(`${gamePath(eventA)}$`));
+    } finally {
+      release();
+    }
+    await expect(nameHeading(page)).toBeVisible();
+    await expect(nameInput(page)).toHaveValue("김구글");
+    await expect(page).toHaveURL(new RegExp(`${gamePath(eventA)}$`));
+    await page.reload();
+    await expect(nameHeading(page)).toBeVisible();
+    await expect(page.locator(".login-page")).toHaveCount(0);
+  });
+}
+}
+
+test("changing the entry language keeps the restored participant card mounted", async ({ page }) => {
+  const account = { ...named, memberName: "저장된 이름" };
+  await mockParticipantApi(page, [account]);
+  await mockPublicEventProfile(page, eventA);
+  await signInAs(page, account);
+  let bridgeRequests = 0;
+  await page.route("**/api/auth/bingo/google", async (route) => {
+    bridgeRequests += 1;
+    await route.fallback();
+  });
+  await page.goto(`/event/${eventA}`);
+  await expect(page.getByRole("heading", { name: "저장된 이름" })).toBeVisible();
+  const card = await page.locator(".login-session").elementHandle();
+  expect(card).not.toBeNull();
+  const restoredRequests = bridgeRequests;
+  expect(restoredRequests).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page.getByRole("button", { name: "English", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await card!.evaluate((element) => element.isConnected)).toBe(true);
+  expect(bridgeRequests).toBe(restoredRequests);
+  await page.getByRole("button", { name: "한국어", exact: true }).click();
+  await expect(page.getByRole("button", { name: "한국어", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await card!.evaluate((element) => element.isConnected)).toBe(true);
+  expect(bridgeRequests).toBe(restoredRequests);
+});

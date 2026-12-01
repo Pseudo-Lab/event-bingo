@@ -640,7 +640,7 @@ const BingoGame = () => {
       let defaultName = storedName;
       let storedContact = resolveParticipantEmail(authSession);
 
-      if (!storedId) {
+      if (!storedId && !supabase) {
         navigate(eventHomePath, { replace: true });
         return;
       }

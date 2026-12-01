@@ -32,6 +32,7 @@ import bingoLoginCharacterIllustration from "../../assets/illustrations/bingo-lo
 import bingoNetworkingWordmark from "../../assets/illustrations/Bingo Networking.svg";
 import { Dialog } from "../../components/ui/dialog";
 import ConsentDialog from "./ConsentDialog";
+import { BingoLoadingScreen } from "../Bingo/BingoView";
 import {
   HOME_EVENT_DISPLAY_FALLBACKS,
   resolveHomeEventSummary,
@@ -208,6 +209,7 @@ const Home = () => {
   const copy = homeCopy[language];
   const shouldUseGoogleAuth =
     !testModeEnabled && isSupabaseConfigured() && isGoogleIdentityConfigured();
+  const [isRestoringGoogleSession, setIsRestoringGoogleSession] = useState(true);
   const hasParticipantName = participantName.trim().length > 0;
   const canStartGoogleLogin = termsAccepted && privacyNoticeConfirmed;
   const eventSummary = useMemo(
@@ -322,43 +324,37 @@ const Home = () => {
 
     let cancelled = false;
 
+    setIsRestoringGoogleSession(true);
     const restoreGoogleSession = async () => {
-      const supabase = maybeGetSupabaseClient();
-      if (!supabase) {
-        return;
-      }
-
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (cancelled) return;
-      if (!session?.user) {
-        clearCurrentSessionState();
-        return;
-      }
-
+      let redirecting = false;
       try {
-        clearLegacyLocalLoginStorage();
-        const bridgeResult = await ensureBingoGoogleBridge(session.user, eventProfile.slug);
-        if (cancelled) {
+        const supabase = maybeGetSupabaseClient();
+        if (!supabase) return;
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (cancelled) return;
+        if (error) throw error;
+        if (!session?.user) {
+          clearCurrentSessionState();
           return;
         }
-
+        clearLegacyLocalLoginStorage();
+        const bridgeResult = await ensureBingoGoogleBridge(session.user, eventProfile.slug);
+        if (cancelled) return;
         applyGoogleBridgeState(bridgeResult);
         if (!bridgeResult.authSession.userName.trim()) {
+          redirecting = true;
           navigate(eventBingoPath, { replace: true });
         }
       } catch (error) {
         if (cancelled) return;
         clearCurrentSessionState();
-        if (!cancelled) {
-          openAlert(
-            error instanceof Error
-              ? error.message
-              : copy.restoreError
-          );
-        }
+        openAlert(
+          error instanceof Error
+            ? error.message
+            : homeCopy[readBingoGameLanguage(window.localStorage)].restoreError
+        );
+      } finally {
+        if (!cancelled && !redirecting) setIsRestoringGoogleSession(false);
       }
     };
 
@@ -383,7 +379,6 @@ const Home = () => {
     isEventProfileAvailable,
     navigate,
     openAlert,
-    copy.restoreError,
     shouldUseGoogleAuth,
   ]);
 
@@ -743,6 +738,16 @@ const Home = () => {
         }
         secondaryActionLabel={copy.reload}
         onSecondaryAction={() => window.location.reload()}
+      />
+    );
+  }
+
+  if (shouldUseGoogleAuth && (!isEventProfileResolved || isRestoringGoogleSession)) {
+    return (
+      <BingoLoadingScreen
+        brandTitle="Bingo Networking"
+        title={copy.restoringTitle}
+        description={copy.restoringDescription}
       />
     );
   }
