@@ -4,6 +4,7 @@ import { clearAuthSession, getAuthSession } from "./utils/authSession";
 import { mockIsModeEnabled } from "./api/mockBingoApi";
 import "./App.css";
 import OrganizerPage from "./modules/Organizer/OrganizerPage";
+import EventProjectorPage from "./modules/Organizer/EventProjectorPage";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import SeoMetadata from "./components/SeoMetadata.tsx";
 import Home from "./modules/Home/Home.tsx";
@@ -91,6 +92,7 @@ function AppRoutes() {
           />
           <Route path="/admin/policies" element={<AdminPoliciesPage />} />
           <Route path="/event/:eventSlug" element={<Home />} />
+          <Route path="/event/:eventSlug/projector" element={<EventProjectorPage />} />
           <Route
             path="/event/:eventSlug/privacy"
             element={<PublicEventPrivacyPage />}

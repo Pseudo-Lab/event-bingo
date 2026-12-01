@@ -1,0 +1,61 @@
+.event-projector {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(24px, 3.5vh, 48px) clamp(24px, 5vw, 96px);
+  background: #f5f8f4;
+  color: #10241d;
+}
+
+.event-projector__header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px 24px; }
+.event-projector__brand { display: flex; align-items: center; gap: 10px; color: #395b4e; font-size: clamp(14px, 1.1vw, 20px); font-weight: 800; }
+.event-projector__brand img { flex-shrink: 0; width: 26px; height: 26px; }
+.event-projector__header h1 { grid-column: 1 / -1; min-width: 0; margin: 0; font-size: clamp(28px, 2.8vw, 52px); line-height: 1.2; letter-spacing: -0.03em; font-weight: 800; word-break: keep-all; overflow-wrap: anywhere; }
+.event-projector__fullscreen { flex-shrink: 0; min-height: 44px; padding: 8px 18px; border: 1px solid #b8cfc5; border-radius: 999px; background: transparent; color: #234c3c; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.event-projector__fullscreen:hover { background: #dcf4e9; }
+.event-projector__fullscreen:focus-visible { outline: 3px solid #0f7a53; outline-offset: 4px; }
+
+.event-projector__content { flex: 1; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: clamp(32px, 4vw, 76px); padding: clamp(24px, 3vh, 40px) 0 0; }
+.event-projector__intro { min-width: 0; }
+.event-projector__description { margin: 0 0 20px; font-size: clamp(18px, 1.6vw, 28px); line-height: 1.4; color: #395b4e; word-break: keep-all; }
+.event-projector__motion { display: block; width: 100%; height: clamp(360px, 54vh, 600px); border: 0; border-radius: 20px; }
+.event-projector__steps { display: flex; flex-wrap: wrap; gap: 12px 20px; list-style: none; padding: 0; margin: 20px 0 0; font-size: clamp(14px, 1.15vw, 21px); font-weight: 700; }
+.event-projector__steps li { display: flex; align-items: center; gap: 8px; }
+.event-projector__steps li span { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: #d4e9dd; color: #234c3c; }
+
+.event-projector__qr { min-width: 0; margin: 0; display: grid; justify-items: center; gap: 22px; padding: clamp(24px, 2vw, 36px); border-radius: 24px; background: #0b5c3f; color: #fff; text-align: center; }
+.event-projector__qr > img,
+.event-projector__qr-loading { display: block; width: min(100%, 62vh, 680px); aspect-ratio: 1; border-radius: 12px; background: #fff; }
+.event-projector__qr-loading { display: grid; place-items: center; padding: 24px; color: #234c3c; }
+.event-projector__qr figcaption { min-width: 0; max-width: 100%; }
+.event-projector__qr strong { display: block; font-size: clamp(20px, 1.5vw, 28px); line-height: 1.35; font-weight: 800; word-break: keep-all; }
+
+.event-projector__state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 64px 0; text-align: center; }
+.event-projector__state h1 { font-size: clamp(24px, 3vw, 44px); margin: 0; }
+.event-projector__state p { margin: 0; }
+.event-projector__fullscreen-error { color: #912018; margin: 16px 0 0; }
+
+@media (min-width: 768px) and (max-height: 800px) {
+  .event-projector__header h1 { font-size: clamp(24px, 2.5vw, 36px); }
+  .event-projector__content { padding-top: 20px; }
+  .event-projector__description { margin-bottom: 16px; }
+  .event-projector__motion { height: 360px; }
+  .event-projector__steps { margin-top: 16px; }
+  .event-projector__qr { gap: 16px; padding: 24px; }
+  .event-projector__qr > img,
+  .event-projector__qr-loading { width: min(100%, 56vh); }
+}
+@media (max-width: 1100px) {
+  .event-projector__content { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 32px; }
+  .event-projector__motion { height: 500px; }
+  .event-projector__qr > img,
+  .event-projector__qr-loading { width: min(100%, 480px); }
+}
+@media (max-width: 767px) {
+  .event-projector { padding: 24px 16px; }
+  .event-projector__header { gap: 20px 16px; }
+  .event-projector__qr { padding: 16px; gap: 16px; }
+  .event-projector__brand { gap: 6px; font-size: 13px; }
+  .event-projector__brand img { width: 22px; height: 22px; }
+  .event-projector__fullscreen { padding: 8px 10px; font-size: 12px; }
+}

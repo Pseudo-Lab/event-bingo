@@ -273,6 +273,15 @@ export function EventShareQrCard({
               QR 생성 중…
             </div>
           )}
+          <Link
+            className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#c7dfd2] px-3 py-2 text-xs font-extrabold text-[#10241d] transition-colors hover:bg-[#f5faf7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f7a53]"
+            to={`${sharePath}/projector`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>현장 안내 화면 열기</span>
+            <ExternalLinkIcon className="h-4 w-4 shrink-0" />
+          </Link>
         </div>
       </div>
     </section>
