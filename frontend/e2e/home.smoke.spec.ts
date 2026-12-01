@@ -45,6 +45,8 @@ test("public legal pages render readable policy text", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /1\. 1\./ })).toHaveCount(0);
   await expect(page.getByText("계정 생성·수정 시각")).toBeVisible();
   await expect(page.getByText("최근 접속 시각")).toHaveCount(0);
+  await expect(page.getByText("로그인 식별정보")).toBeVisible();
+  await expect(page.getByText("Supabase 로그인 식별자")).toHaveCount(0);
 
   await page.goto("/terms");
 

@@ -7,6 +7,14 @@
 4. Sender keywords are applied to the receiver bingo board.
 5. Progress updates in real time for personal mode and team mode.
 
+## Home and Common Google Account Release
+- The public home uses the adopted motion graphic: keyword selection, two exchanges, and bingo completion. It does not require account creation to view.
+- Google authentication resolves a server-owned common account for participant and organizer access. Existing account linkage requires a verified matching subject or legacy credential proof, never email alone.
+- New organizers receive event-manager privileges only and can save private revision-checked drafts and publish their own events. Existing administrator roles and event ownership remain unchanged.
+- Existing cohost read access remains; this release does not add cohost management, equal-host editing, or account withdrawal.
+- Linked participant state, board, and interaction routes verify the account owner. Legacy unlinked participants retain the existing compatibility flow.
+- `/login` requires an explicit Google sign-in action; `/admin` remains the OAuth callback and accepts only internal organizer return targets.
+
 ## Core Rules
 - Bingo board cells are generated randomly per user at first login in each event.
 - Generated board layout stays fixed after first generation.
