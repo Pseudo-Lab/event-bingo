@@ -17,20 +17,26 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "events",
-        sa.Column("expected_attendee_count", sa.Integer(), nullable=True),
-    )
-    op.add_column(
-        "events",
-        sa.Column(
-            "restrict_before_start",
-            sa.Boolean(),
-            server_default=sa.true(),
-            nullable=False,
-        ),
-    )
-    op.alter_column("events", "restrict_before_start", server_default=None)
+    existing_columns = {
+        column["name"] for column in sa.inspect(op.get_bind()).get_columns("events")
+    }
+    # The PostgreSQL baseline already includes these fields on fresh installs.
+    if "expected_attendee_count" not in existing_columns:
+        op.add_column(
+            "events",
+            sa.Column("expected_attendee_count", sa.Integer(), nullable=True),
+        )
+    if "restrict_before_start" not in existing_columns:
+        op.add_column(
+            "events",
+            sa.Column(
+                "restrict_before_start",
+                sa.Boolean(),
+                server_default=sa.true(),
+                nullable=False,
+            ),
+        )
+        op.alter_column("events", "restrict_before_start", server_default=None)
 
 
 def downgrade() -> None:

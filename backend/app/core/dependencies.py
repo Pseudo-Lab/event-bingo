@@ -37,7 +37,7 @@ def authenticate_user(credentials: Annotated[HTTPBasicCredentials, Depends(secur
 # ---------------------
 # User Dependencies (Supabase JWT → BingoUser 매칭/자동생성)
 # ---------------------
-bearer_scheme = HTTPBearer()
+bearer_scheme = HTTPBearer(auto_error=False)
 optional_bearer_scheme = HTTPBearer(auto_error=False)
 
 
@@ -67,58 +67,15 @@ async def get_optional_supabase_identity(
 
 
 async def get_current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     session: AsyncSessionDepends
 ):
-    """
-    Supabase JWT 토큰으로 BingoUser 조회.
-    DB에 없으면 자동 생성 (Supabase 가입 = 서비스 가입).
-    """
-    payload = decode_supabase_token(credentials.credentials)
-    if payload is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="토큰이 유효하지 않습니다",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    supabase_id = payload.get("sub")
-    email = payload.get("email")
-
-    if not supabase_id or not email:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="토큰 페이로드가 올바르지 않습니다",
-        )
-
+    """Use the same verified account resolver as participant and organizer login."""
+    from api.admin.auth import authenticate_google_identity
+    from api.auth.schema import BingoGoogleLoginRequest
+    from api.auth.services.google_login import google_participant_login
     from models.user import BingoUser
 
-    # 1. provider_id로 조회
-    result = await session.execute(
-        select(BingoUser).where(BingoUser.provider_id == supabase_id).limit(1)
-    )
-    user = result.scalar_one_or_none()
-
-    if user:
-        return user
-
-    # 2. 이메일로 조회 (기존 유저 연동)
-    user = await BingoUser.get_user_by_email(session, email)
-    if user:
-        user.provider_id = supabase_id
-        user.auth_provider = "supabase"
-        await session.commit()
-        await session.refresh(user)
-        return user
-
-    # 3. 신규 유저 자동 생성
-    new_user = BingoUser(
-        user_name=email.split("@")[0],
-        user_email=email,
-        auth_provider="supabase",
-        provider_id=supabase_id,
-    )
-    session.add(new_user)
-    await session.commit()
-    await session.refresh(new_user)
-    return new_user
+    identity = await authenticate_google_identity(credentials)
+    result = await google_participant_login(session, identity, BingoGoogleLoginRequest())
+    return await session.get(BingoUser, result.user_id)

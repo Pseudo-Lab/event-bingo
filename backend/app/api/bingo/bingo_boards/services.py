@@ -17,7 +17,7 @@ class BaseBingoBoard:
     def __init__(self, session: AsyncSessionDepends):
         self.async_session = session
 
-    async def resolve_event_id(self, event_slug: str | None) -> int | None:
+    async def resolve_event_id(self, event_slug: str | None, *, for_creation: bool = False) -> int | None:
         normalized_slug = (event_slug or "").strip().lower()
         if not normalized_slug:
             return None
@@ -26,13 +26,15 @@ class BaseBingoBoard:
         if not event:
             raise ValueError("이벤트를 찾을 수 없습니다.")
 
+        if for_creation:
+            event.ensure_participant_entry_allowed()
         return event.id
 
 
 class CreateBingoBoard(BaseBingoBoard):
     async def execute(self, user_id: int, board_data: dict, event_slug: str | None = None, display_name: str | None = None) -> BingoBoards:
         try:
-            event_id = await self.resolve_event_id(event_slug) or 0
+            event_id = await self.resolve_event_id(event_slug, for_creation=True) or 0
 
             # 빙고판 생성 (display_name은 동명이인 접미사 자동 부여)
             res = await BingoBoards.create(self.async_session, user_id, event_id, board_data, display_name=display_name)

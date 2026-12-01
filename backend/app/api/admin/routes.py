@@ -32,6 +32,7 @@ from .console_services import (
     build_event_rooms,
     build_visible_admin_events_query,
     can_delete_event,
+    can_edit_event,
     can_manage_owner_scope,
     can_view_event,
     delete_empty_event,
@@ -73,7 +74,10 @@ from .schema import (
 )
 from .services import get_all_bingo_boards, get_all_users, set_test_bingo_board
 
+from .drafts import router as drafts_router
+
 admin_router = APIRouter(prefix="/admin", tags=["admin"])
+admin_router.include_router(drafts_router)
 
 VALID_POLICY_TEMPLATE_KEYS = {
     PARTICIPANT_PRIVACY_NOTICE_TEMPLATE_KEY,
@@ -441,7 +445,7 @@ async def list_admin_events(
                 progress_current=progress_current,
                 progress_total=participant_count,
                 status=resolve_event_status(event),
-                can_edit=can_manage_owner_scope(actor, event),
+                can_edit=await can_edit_event(db, actor, event),
                 can_delete=can_delete_event(actor, event, participant_count),
             )
         )
@@ -534,7 +538,7 @@ async def update_admin_event(
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
-    if not can_manage_owner_scope(actor, event):
+    if not await can_edit_event(db, actor, event):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="이 이벤트는 읽기 전용입니다.",

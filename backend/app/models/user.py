@@ -6,7 +6,7 @@ import secrets
 import bcrypt
 from core.db import AsyncSession
 from core.log import logger
-from sqlalchemy import Boolean, DateTime, Integer, JSON, String, select
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, select
 from sqlalchemy.orm import mapped_column
 from starlette.concurrency import run_in_threadpool
 
@@ -20,6 +20,7 @@ LOGIN_ID_LENGTH = 6
 class BingoUser(Base):
     __tablename__ = "bingo_user"
     user_id = mapped_column(Integer, primary_key=True, nullable=False)
+    account_id = mapped_column(Integer, ForeignKey("service_accounts.id"), unique=True, nullable=True)
     user_name = mapped_column(String(100), nullable=True)
     user_email = mapped_column(String(100), nullable=False)
     login_id = mapped_column(String(32), nullable=True, unique=True)

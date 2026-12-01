@@ -3,11 +3,14 @@ from zoneinfo import ZoneInfo
 from typing import Optional
 import enum
 
-from sqlalchemy import Boolean, DateTime, Enum, String, select
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, select, func
 from sqlalchemy.orm import Mapped, mapped_column
 from core.db import AsyncSession
 from models.base import Base
 import bcrypt
+import secrets
+import asyncio
+from sqlalchemy.dialects.postgresql import insert
 
 KST = ZoneInfo("Asia/Seoul")
 
@@ -23,6 +26,9 @@ class AdminRole(enum.Enum):
 
 class Admin(Base):
     __tablename__ = "admins"
+
+    account_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("service_accounts.id"), unique=True, nullable=True)
 
     id: Mapped[int] = mapped_column(primary_key=True, nullable=False)
     email: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
@@ -41,6 +47,23 @@ class Admin(Base):
         onupdate=now_kst_naive,
         nullable=False,
     )
+
+    @classmethod
+    async def get_or_create_organizer(cls, session: AsyncSession, email: str):
+        email = email.strip().lower()
+        existing = await cls.get_by_email(session, email)
+        if existing:
+            return existing
+        password_hash = await asyncio.to_thread(
+            bcrypt.hashpw, secrets.token_hex(32).encode(), bcrypt.gensalt()
+        )
+        await session.execute(insert(cls).values(
+            email=email, name=email.split("@")[0][:100],
+            password=password_hash.decode(),
+            role=AdminRole.EVENT_MANAGER,
+        ).on_conflict_do_nothing(index_elements=[cls.email]))
+        await session.commit()
+        return await cls.get_by_email(session, email)
 
     @classmethod
     async def create(
@@ -82,7 +105,7 @@ class Admin(Base):
     @classmethod
     async def get_by_email(cls, session: AsyncSession, email: str) -> Optional["Admin"]:
         """이메일로 Admin 조회"""
-        result = await session.execute(select(cls).where(cls.email == email))
+        result = await session.execute(select(cls).where(func.lower(cls.email) == email.strip().lower()))
         return result.scalar_one_or_none()
 
     @classmethod

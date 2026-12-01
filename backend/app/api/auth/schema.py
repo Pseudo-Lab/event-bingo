@@ -5,6 +5,8 @@ from typing import Optional
 
 
 class BingoUser(BaseSchema):
+    account_id: Optional[int] = None
+    is_new_user: bool = False
     user_id: Optional[int] = Field(title="빙고 유저 ID", default=None)
     user_name: Optional[str] = Field(title="빙고 유저 이름", default=None)
     login_id: Optional[str] = Field(title="빙고 로그인 코드", default=None)
@@ -17,6 +19,12 @@ class BingoRegisterRequest(BaseModel):
     password: str = Field(..., min_length=4, max_length=100, description="로그인 비밀번호")
     event_slug: Optional[str] = Field(default=None, min_length=1, max_length=100, description="이벤트 slug")
     user_email: Optional[str] = Field(default=None, min_length=3, max_length=100, description="Google 계정 이메일")
+
+
+class BingoGoogleLoginRequest(BaseModel):
+    event_slug: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    legacy_login_id: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    legacy_password: Optional[str] = Field(default=None, min_length=4, max_length=100)
 
 
 class BingoLoginRequest(BaseModel):

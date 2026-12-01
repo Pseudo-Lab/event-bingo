@@ -3,6 +3,7 @@ from core.log import logger
 from models.event import Event
 from models.event_attendee import EventAttendee
 from models.user import BingoUser
+from api.auth.participant_auth import authorize_participant
 from api.auth.schema import BingoUser as BingoUserResponse
 from starlette.concurrency import run_in_threadpool
 
@@ -75,6 +76,7 @@ class LoginBingoUser(BaseBingoUser):
         event_slug: str | None = None,
         user_email: str | None = None,
         provider_id: str | None = None,
+        credentials=None,
     ) -> BingoUser:
         try:
             normalized_login_id = login_id.strip().upper()
@@ -94,11 +96,14 @@ class LoginBingoUser(BaseBingoUser):
             if user is None:
                 raise ValueError("존재하지 않는 로그인 코드입니다.")
 
+            if user.account_id is not None:
+                await authorize_participant(self.async_session, user.user_id, credentials)
+
             password_hash = user.password_hash
             # Release the read transaction before CPU-bound bcrypt work. Neither
             # a DB connection nor the event loop should wait for password hashing.
             await self.async_session.rollback()
-            if not await run_in_threadpool(BingoUser.verify_password, normalized_password, password_hash):
+            if not password_hash or not await run_in_threadpool(BingoUser.verify_password, normalized_password, password_hash):
                 raise ValueError("비밀번호가 일치하지 않습니다.")
 
             user = await BingoUser.get_user_by_login_id(
@@ -107,20 +112,24 @@ class LoginBingoUser(BaseBingoUser):
             if user is None or user.password_hash != password_hash:
                 raise ValueError("계정 정보가 변경되었습니다. 다시 로그인해 주세요.")
 
+            if user.account_id is not None:
+                await authorize_participant(self.async_session, user.user_id, credentials)
+
             identity_changed = False
             if provider_id and user.provider_id and user.provider_id != provider_id:
                 raise ValueError("이미 다른 인증 계정에 연결된 빙고 계정입니다.")
 
-            if provider_id and user.provider_id != provider_id:
+            if user.account_id is None and provider_id and user.provider_id != provider_id:
                 user.provider_id = provider_id
                 user.auth_provider = "supabase"
                 identity_changed = True
 
-            user = await BingoUser.sync_user_email(
-                self.async_session,
-                user.user_id,
-                user_email,
-            )
+            if user.account_id is None:
+                user = await BingoUser.sync_user_email(
+                    self.async_session,
+                    user.user_id,
+                    user_email,
+                )
             if identity_changed:
                 await self.async_session.commit()
                 await self.async_session.refresh(user)
