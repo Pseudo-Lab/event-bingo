@@ -1,0 +1,71 @@
+.hero-renewal-grid {
+  display: grid;
+  gap: 20px;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .hero-renewal-grid {
+    grid-template-columns: minmax(0, 0.4fr) minmax(0, 0.6fr);
+    gap: 32px;
+  }
+}
+
+.renewal-main h1.hero-display-headline {
+  font-size: clamp(1.85rem, 3.3vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.16;
+  letter-spacing: -0.04em;
+  word-break: keep-all;
+  margin: 0;
+}
+
+/* Mobile comparison: introduce the service, then show it before asking to create. */
+@media (max-width: 1023px) {
+  .mobile-compare-home .renewal-nav {
+    min-height: 60px;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px 16px;
+  }
+  .mobile-compare-home .renewal-nav > nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .mobile-compare-home #how-it-works,
+  .mobile-compare-home #events { scroll-margin-top: 128px; }
+  .mobile-compare-home .renewal-brand { gap: 8px; }
+  .mobile-compare-home .renewal-brand > span:last-child > span:first-child { font-size: 15px; }
+  .mobile-compare-home .renewal-topbar .home-public-action { display: none; }
+  /* Four menu items do not fit one row at 375px; logout sits on the brand row instead. */
+  .mobile-compare-home .renewal-topbar .home-logout-action { position: absolute; top: 8px; right: 16px; }
+  .mobile-compare-home .renewal-main { padding: 24px 16px 48px; }
+  .mobile-compare-home .hero-renewal-grid { gap: 14px; align-items: start; }
+  .mobile-compare-home .hero-intro { display: contents; }
+  .mobile-compare-home .hero-eyebrow { display: none; }
+  .mobile-compare-home h1.hero-display-headline {
+    order: 1;
+    font-size: clamp(30px, 5vw, 42px);
+    line-height: 1.2;
+  }
+  .mobile-compare-home .hero-description {
+    order: 2;
+    margin: 0 0 4px;
+    max-width: none;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .mobile-compare-home .demo-showcase-shell--hero { order: 3; }
+  .mobile-compare-home .hero-create-action { order: 4; margin: 2px 0 0; }
+  .mobile-compare-home .hero-create-action .renewal-link { width: 100%; min-height: 48px; }
+  .mobile-compare-home .hero-supporting-info {
+    order: 5;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .mobile-compare-home .hero-supporting-info p { font-size: 12px; line-height: 1.6; }
+}
