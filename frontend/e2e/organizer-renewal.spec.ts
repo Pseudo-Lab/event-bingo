@@ -175,7 +175,7 @@ for (const width of [375, 1280])
       ),
     ).toBeTruthy();
     await page.screenshot({
-      path: `/home/ubuntu/.local/state/bingo/home-login-release-20261124/b-settings-${width}.png`,
+      path: test.info().outputPath(`b-settings-${width}.png`),
       fullPage: true,
     });
     await page.getByRole("button", { name: "행사 개설하기" }).click();
