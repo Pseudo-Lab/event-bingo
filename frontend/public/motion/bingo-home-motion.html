@@ -1,0 +1,1706 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bingo Networking · 만날수록 채워지는 빙고</title>
+  <style>
+    :root {
+      --bg-top: #ffffff;
+      --bg-mid: #f5fbf8;
+      --bg-bottom: #e9f6ef;
+      --surface: #ffffff;
+      --surface-soft: #f6fbf8;
+      --ink: #10241d;
+      --ink-muted: #395248;
+      --mint-soft: #dcf4e9;
+      --mint-mid: #bcebd5;
+      --mint: #2eb886;
+      --deepgreen: #0f7a53;
+      --deepgreen-dark: #0b5c3f;
+      --line: rgba(15, 122, 83, 0.16);
+      --line-strong: rgba(15, 122, 83, 0.32);
+      --shadow-card: 0 2px 8px rgba(11, 92, 63, 0.05), 0 10px 24px rgba(11, 92, 63, 0.06);
+      --shadow-pill: 0 2px 6px rgba(15, 122, 83, 0.12);
+      --cell-h: 40px;
+      --cell-fs: 12px;
+      --card-pad: 11px;
+      --pill-h: 25px;
+      --pill-fs: 11px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #ffffff;
+      color: var(--ink);
+      font-family: 'Noto Sans KR', 'Noto Sans CJK KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
+    }
+
+    #film {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      user-select: none;
+      background:
+        radial-gradient(88% 68% at 14% 10%, rgba(46, 184, 134, 0.12), transparent 58%),
+        radial-gradient(78% 62% at 88% 88%, rgba(167, 232, 200, 0.24), transparent 56%),
+        linear-gradient(158deg, var(--bg-top) 0%, var(--bg-mid) 54%, var(--bg-bottom) 100%);
+    }
+
+    #stage-arena {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #bg-svg,
+    #overlay-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: block;
+    }
+
+    #bg-svg { z-index: 1; }
+    #cards-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+    #overlay-svg { z-index: 6; }
+    #flight-layer { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+    #finale-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+
+    /* Select Keywords Panel (Scene 0: 0 ~ 3.4s) */
+    .select-panel {
+      position: absolute;
+      left: 0;
+      top: 0;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fcfa 100%);
+      border: 1px solid rgba(15, 122, 83, 0.24);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .select-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .select-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .select-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--mint-soft);
+      color: var(--deepgreen-dark);
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .select-count--done {
+      background: #c8eedc;
+      color: #08422d;
+    }
+
+    .select-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 8px 6px;
+    }
+
+    .select-chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 31px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 122, 83, 0.2);
+      background: #f5faf7;
+      color: #203b31;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      transform-origin: center center;
+    }
+
+    .select-chip svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .select-chip--selected {
+      background: var(--deepgreen);
+      border-color: var(--deepgreen);
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(15, 122, 83, 0.14);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Motion Cards */
+    .motion-card {
+      position: absolute;
+      left: 0;
+      top: 0;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: var(--card-pad);
+      box-shadow: var(--shadow-card);
+      transform-origin: center center;
+    }
+
+    .motion-card--mine {
+      border-color: rgba(15, 122, 83, 0.28);
+      background: linear-gradient(180deg, #ffffff 0%, #f8fcfa 100%);
+    }
+
+    .motion-card--partner {
+      border-color: rgba(46, 184, 134, 0.28);
+      background: linear-gradient(180deg, #ffffff 0%, #f5fbf8 100%);
+    }
+
+    .card-top-bar {
+      display: block;
+    }
+
+    .motion-card--compact .card-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .motion-card--compact .card-head {
+      margin-bottom: 0;
+      flex-shrink: 0;
+    }
+
+    .motion-card--compact .pill-strip {
+      margin-bottom: 0;
+      flex: 0 0 auto;
+      width: 188px;
+      gap: 4px;
+    }
+
+    .motion-card--compact .kw-pill {
+      padding: 0 4px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .card-owner {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--owner-fs, 12.5px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .owner-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      background: var(--deepgreen);
+    }
+
+    .motion-card--partner .owner-dot {
+      background: var(--mint);
+    }
+
+    .pill-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--grid-gap, 5px);
+      margin-bottom: 8px;
+    }
+
+    .kw-pill {
+      position: relative;
+      height: var(--pill-h);
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+      font-size: var(--pill-fs);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      border: 1px solid rgba(15, 122, 83, 0.2);
+      background: #f3faf6;
+      color: var(--ink-muted);
+    }
+
+    .kw-pill--mine-idle {
+      border-style: dashed;
+      border-color: rgba(15, 122, 83, 0.34);
+      background: #f6fbf8;
+      color: #5b756b;
+    }
+
+    .kw-pill--mine-active {
+      border-style: solid;
+      border-color: var(--deepgreen);
+      background: var(--deepgreen);
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(15, 122, 83, 0.14);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .kw-pill--partner {
+      border-color: rgba(46, 184, 134, 0.48);
+      background: var(--mint-soft);
+      color: var(--deepgreen-dark);
+    }
+
+    .kw-pill--launching {
+      box-shadow: 0 0 0 2px rgba(46, 184, 134, 0.3);
+    }
+
+    .board-grid-wrap {
+      position: relative;
+    }
+
+    .bingo-row-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .board-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--grid-gap, 5px);
+    }
+
+    .board-cell {
+      position: relative;
+      height: var(--cell-h);
+      border-radius: 9px;
+      border: 1px solid #d7eae0;
+      background: #ffffff;
+      color: #203b31;
+      font-size: var(--cell-fs);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 3px;
+      white-space: nowrap;
+    }
+
+    .board-cell--filled-mine {
+      background: linear-gradient(180deg, #dff6eb 0%, #c8eedc 100%);
+      border-color: #34be8b;
+      color: #08422d;
+      font-weight: 700;
+    }
+
+    .board-cell--filled-partner {
+      background: #e3f7ee;
+      border-color: #53ca9c;
+      color: #0b5c3f;
+      font-weight: 700;
+    }
+
+    .board-cell--bingo {
+      background: linear-gradient(180deg, #12855b 0%, #0d6847 100%);
+      border-color: #0b5c3f;
+      color: #ffffff;
+      font-weight: 800;
+      box-shadow: 0 1px 3px rgba(15, 122, 83, 0.14);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .cell-ripple {
+      position: absolute;
+      inset: -3px;
+      border-radius: 12px;
+      border: 2px solid var(--mint);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Flying Keyword Tokens */
+    .flight-token {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 26px;
+      padding: 0 11px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .flight-token--out {
+      background: var(--deepgreen);
+      color: #ffffff;
+      border: 1px solid var(--deepgreen-dark);
+      box-shadow: 0 4px 10px rgba(15, 122, 83, 0.22);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .flight-token--in {
+      background: var(--mint-soft);
+      color: var(--deepgreen-dark);
+      border: 1px solid var(--mint);
+      box-shadow: 0 4px 10px rgba(46, 184, 134, 0.18);
+    }
+
+    /* Finale Partner Nodes & Single Closing Copy */
+    .finale-node {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid rgba(46, 184, 134, 0.42);
+      box-shadow: 0 2px 8px rgba(11, 92, 63, 0.06);
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+      opacity: 0;
+    }
+
+    .finale-node-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--mint);
+      box-shadow: 0 0 0 3px rgba(46, 184, 134, 0.22);
+      flex-shrink: 0;
+    }
+
+    #finale-copy {
+      position: absolute;
+      left: 0;
+      top: 0;
+      margin: 0;
+      text-align: center;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.25;
+      color: var(--ink);
+      white-space: nowrap;
+      opacity: 0;
+    }
+
+    #finale-copy .accent-word {
+      color: var(--deepgreen);
+    }
+
+    /* Controls: 44px Pause Button + Small 4-Scene Dots */
+    #play {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 30;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 122, 83, 0.2);
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--deepgreen-dark);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(11, 92, 63, 0.08);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: background-color 160ms ease, border-color 160ms ease;
+    }
+
+    #play:hover {
+      background: #ffffff;
+      border-color: rgba(15, 122, 83, 0.42);
+    }
+
+    #play:focus-visible {
+      outline: 3px solid var(--deepgreen);
+      outline-offset: 2px;
+    }
+
+    #play svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    #steps {
+      position: absolute;
+      left: 50%;
+      bottom: 6px;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 6px;
+    }
+
+    .dot-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .dot-btn:focus-visible {
+      outline: 2.5px solid var(--deepgreen);
+      outline-offset: 1px;
+    }
+
+    .dot-pip {
+      display: block;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(15, 122, 83, 0.24);
+    }
+
+    .dot-btn[aria-current="step"] .dot-pip {
+      width: 18px;
+      background: var(--deepgreen);
+    }
+
+    #progress-line {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2.5px;
+      width: 0%;
+      z-index: 25;
+      background: linear-gradient(90deg, var(--mint) 0%, var(--deepgreen) 100%);
+      opacity: 0.75;
+      pointer-events: none;
+    }
+
+    #error {
+      position: absolute;
+      inset: 16px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 1px solid #fecdca;
+      color: #8c2a1f;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    #error[hidden] {
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .dot-pip, #play {
+        transition: none;
+      }
+    }
+    @media (pointer: coarse) {
+      .motion-card--compact .pill-strip { width: auto; flex: 1 1 0; min-width: 0; max-width: 212px; }
+      .select-title { font-size: 16px; }
+      .select-count { font-size: 13px; }
+      .select-chip { height: 35px; font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="film" role="region" aria-label="만날수록 채워지는 빙고 소개 모션 그래픽">
+    <div id="stage-arena">
+      <svg id="bg-svg" aria-hidden="true" shape-rendering="geometricPrecision">
+        <g id="bg-rings"></g>
+      </svg>
+
+      <div id="finale-layer" aria-hidden="true">
+        <div class="finale-node" id="finale-node-0">
+          <span class="finale-node-dot"></span>
+          <span class="finale-node-name">김민수</span>
+        </div>
+        <div class="finale-node" id="finale-node-1">
+          <span class="finale-node-dot"></span>
+          <span class="finale-node-name">박서연</span>
+        </div>
+        <p id="finale-copy">만날수록 채워지는 <span class="accent-word">빙고</span></p>
+      </div>
+
+      <div id="cards-layer">
+        <article class="select-panel" id="select-panel" aria-label="관심 키워드 선택">
+          <div class="select-head">
+            <span class="select-title"><span class="owner-dot" aria-hidden="true"></span>관심 키워드 선택</span>
+            <span class="select-count" id="select-count">0/3 선택</span>
+          </div>
+          <div class="select-chips" id="select-chips"></div>
+        </article>
+
+        <article class="motion-card motion-card--mine" id="my-card" aria-label="내 빙고판">
+          <div class="card-top-bar">
+            <div class="card-head">
+              <span class="card-owner"><span class="owner-dot" aria-hidden="true"></span>나 · 이서준</span>
+            </div>
+            <div class="pill-strip" id="my-pills"></div>
+          </div>
+          <div class="board-grid-wrap" id="my-grid-wrap">
+            <svg class="bingo-row-svg" id="bingo-row-svg" aria-hidden="true" shape-rendering="geometricPrecision">
+              <rect id="bingo-row-frame" rx="11" fill="none" stroke="#2eb886" stroke-width="2" opacity="0"></rect>
+              <line id="bingo-row-glow" stroke="#2eb886" stroke-width="10" stroke-linecap="round" opacity="0"></line>
+              <line id="bingo-row-beam" stroke="#0f7a53" stroke-width="5" stroke-linecap="round" opacity="0"></line>
+            </svg>
+            <div class="board-grid" id="my-grid"></div>
+          </div>
+        </article>
+
+        <article class="motion-card motion-card--partner" id="partner-card" aria-label="만나는 상대 빙고판">
+          <div class="card-top-bar">
+            <div class="card-head">
+              <span class="card-owner"><span class="owner-dot" aria-hidden="true"></span><span id="partner-name">김민수</span></span>
+            </div>
+            <div class="pill-strip" id="partner-pills"></div>
+          </div>
+          <div class="board-grid-wrap">
+            <div class="board-grid" id="partner-grid"></div>
+          </div>
+        </article>
+      </div>
+
+      <svg id="overlay-svg" aria-hidden="true" shape-rendering="geometricPrecision">
+        <g id="finale-lines"></g>
+        <g id="arc-trails"></g>
+      </svg>
+
+      <div id="flight-layer" aria-hidden="true"></div>
+      <div id="progress-line" aria-hidden="true"></div>
+    </div>
+
+    <button id="play" type="button" aria-label="모션 그래픽 일시정지">
+      <svg id="icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+        <path d="M9 6.5v11"></path>
+        <path d="M15 6.5v11"></path>
+      </svg>
+      <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none">
+        <path d="M8.5 6.2v11.6l9.5-5.8-9.5-5.8Z"></path>
+      </svg>
+    </button>
+
+    <nav id="steps" aria-label="장면 선택">
+      <button type="button" class="dot-btn" data-stage="0" data-t="0" aria-label="1장면 키워드 선택"><span class="dot-pip" aria-hidden="true"></span></button>
+      <button type="button" class="dot-btn" data-stage="1" data-t="4.2" aria-label="2장면 김민수와 양방향 교환"><span class="dot-pip" aria-hidden="true"></span></button>
+      <button type="button" class="dot-btn" data-stage="2" data-t="10.75" aria-label="3장면 박서연과 양방향 교환"><span class="dot-pip" aria-hidden="true"></span></button>
+      <button type="button" class="dot-btn" data-stage="3" data-t="17.5" aria-label="4장면 한줄 빙고 완성"><span class="dot-pip" aria-hidden="true"></span></button>
+    </nav>
+
+    <div id="error" role="alert" hidden></div>
+  </div>
+
+  <script src="./gsap.min.js"></script>
+  <script>
+    (function () {
+      const DATA = {
+        selectPool: ["AI", "디자인", "커뮤니티", "기획", "데이터", "UX", "스타트업", "리서치", "프로덕트"],
+        my: ["프로덕트", "기획", "UX", "데이터", "AI", "리서치", "디자인", "스타트업", "커뮤니티"],
+        selected: ["AI", "디자인", "커뮤니티"],
+        partners: [
+          {
+            name: "김민수",
+            words: ["AI", "협업", "디자인", "리서치", "프로덕트", "커뮤니티", "SaaS", "기획", "데이터"],
+            selected: ["프로덕트", "데이터", "스타트업"]
+          },
+          {
+            name: "박서연",
+            words: ["커뮤니티", "기획", "운영", "스타트업", "AI", "멘토링", "디자인", "포럼", "리서치"],
+            selected: ["기획", "UX", "리서치"]
+          }
+        ]
+      };
+
+      const FILM_DURATION = 22;
+      const FINALE_SETTLED_TIME = 17.5;
+
+      const PHASES = [
+        { start: 0, end: 3.4, mode: "select", peer: 0, stage: 0 },
+        { start: 3.4, end: 6.6, mode: "send", peer: 0, stage: 1 },
+        { start: 6.6, end: 9.8, mode: "receive", peer: 0, stage: 1 },
+        { start: 9.8, end: 10.65, mode: "swap", peer: 1, stage: 2 },
+        { start: 10.65, end: 13.1, mode: "send", peer: 1, stage: 2 },
+        { start: 13.1, end: 16.4, mode: "receive", peer: 1, stage: 2 },
+        { start: 16.4, end: FILM_DURATION, mode: "finale", peer: 1, stage: 3 }
+      ];
+
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const arena = document.getElementById("stage-arena");
+      const bgSvg = document.getElementById("bg-svg");
+      const bgRings = document.getElementById("bg-rings");
+      const overlaySvg = document.getElementById("overlay-svg");
+      const finaleLinesGroup = document.getElementById("finale-lines");
+      const arcTrailsGroup = document.getElementById("arc-trails");
+      const flightLayer = document.getElementById("flight-layer");
+      const selectPanel = document.getElementById("select-panel");
+      const selectCountEl = document.getElementById("select-count");
+      const selectChipsEl = document.getElementById("select-chips");
+      const myCard = document.getElementById("my-card");
+      const partnerCard = document.getElementById("partner-card");
+      const partnerNameEl = document.getElementById("partner-name");
+      const myPillsEl = document.getElementById("my-pills");
+      const myGridEl = document.getElementById("my-grid");
+      const partnerPillsEl = document.getElementById("partner-pills");
+      const partnerGridEl = document.getElementById("partner-grid");
+      const bingoRowSvg = document.getElementById("bingo-row-svg");
+      const bingoRowFrame = document.getElementById("bingo-row-frame");
+      const bingoRowGlow = document.getElementById("bingo-row-glow");
+      const bingoRowBeam = document.getElementById("bingo-row-beam");
+      const finaleNode0 = document.getElementById("finale-node-0");
+      const finaleNode1 = document.getElementById("finale-node-1");
+      const finaleCopy = document.getElementById("finale-copy");
+      const progressLine = document.getElementById("progress-line");
+      const playButton = document.getElementById("play");
+      const iconPause = document.getElementById("icon-pause");
+      const iconPlay = document.getElementById("icon-play");
+      const stepButtons = Array.from(document.querySelectorAll("#steps .dot-btn"));
+
+      const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const snapPx = (v) => Math.round(v);
+      const easeOutCubic = (v) => {
+        const p = clamp01(v);
+        return 1 - Math.pow(1 - p, 3);
+      };
+      const easeInOutCubic = (v) => {
+        const p = clamp01(v);
+        return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      };
+      const easeOutBack = (v) => {
+        const p = clamp01(v);
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+      };
+
+      function placeElement(el, x, y, scale, moving) {
+        if (moving) {
+          el.style.left = "0px";
+          el.style.top = "0px";
+          el.style.willChange = "transform, opacity";
+          el.style.transform = scale === 1
+            ? `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+            : `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
+        } else {
+          el.style.left = snapPx(x) + "px";
+          el.style.top = snapPx(y) + "px";
+          el.style.transform = "";
+          el.style.willChange = "";
+        }
+      }
+
+      const matches = (words, keywords) =>
+        words.map((w, i) => (keywords.includes(w) ? i : -1)).filter((i) => i >= 0);
+
+      const PLUS_PATH = "M6 2.5v7M2.5 6h7";
+      const CHECK_PATH = "M2.2 6.3L4.8 8.9L9.8 3.3";
+      const selectChips = DATA.selectPool.map((w) => {
+        const chip = document.createElement("span");
+        chip.className = "select-chip";
+        chip.dataset.word = w;
+        chip.dataset.selected = "false";
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("viewBox", "0 0 12 12");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("shape-rendering", "geometricPrecision");
+        const path = document.createElementNS(SVG_NS, "path");
+        path.setAttribute("d", PLUS_PATH);
+        path.setAttribute("stroke", "rgba(15, 122, 83, 0.5)");
+        path.setAttribute("stroke-width", "1.6");
+        path.setAttribute("stroke-linecap", "round");
+        path.setAttribute("stroke-linejoin", "round");
+        svg.appendChild(path);
+        const label = document.createElement("span");
+        label.textContent = w;
+        chip.appendChild(svg);
+        chip.appendChild(label);
+        selectChipsEl.appendChild(chip);
+        return { el: chip, path, word: w };
+      });
+
+      function buildBoardDom(pillsEl, gridEl, words, selectedWords, pillKind) {
+        pillsEl.innerHTML = "";
+        gridEl.innerHTML = "";
+        const pills = selectedWords.map((w) => {
+          const span = document.createElement("span");
+          span.className = "kw-pill " + (pillKind === "mine" ? "kw-pill--mine-idle" : "kw-pill--partner");
+          span.textContent = w;
+          pillsEl.appendChild(span);
+          return span;
+        });
+        const cells = words.map((w) => {
+          const cell = document.createElement("div");
+          cell.className = "board-cell";
+          const label = document.createElement("span");
+          label.textContent = w;
+          const ripple = document.createElement("span");
+          ripple.className = "cell-ripple";
+          cell.appendChild(label);
+          cell.appendChild(ripple);
+          gridEl.appendChild(cell);
+          return { el: cell, label, ripple };
+        });
+        return { pills, cells };
+      }
+
+      const myDom = buildBoardDom(myPillsEl, myGridEl, DATA.my, DATA.selected, "mine");
+      let activePartnerIndex = -1;
+      let partnerDom = buildBoardDom(partnerPillsEl, partnerGridEl, DATA.partners[0].words, DATA.partners[0].selected, "partner");
+
+      // Create reusable 3 flight token elements & 3 SVG arc trail paths + 2 finale lines
+      const flightTokens = [0, 1, 2].map(() => {
+        const el = document.createElement("span");
+        el.className = "flight-token";
+        flightLayer.appendChild(el);
+        return el;
+      });
+      const arcTrails = [0, 1, 2].map(() => {
+        const p = document.createElementNS(SVG_NS, "path");
+        p.setAttribute("fill", "none");
+        p.setAttribute("stroke-linecap", "round");
+        p.setAttribute("pathLength", "100");
+        p.setAttribute("stroke-dasharray", "100");
+        p.setAttribute("stroke-dashoffset", "100");
+        arcTrailsGroup.appendChild(p);
+        return p;
+      });
+      const finaleLines = [0, 1].map(() => {
+        const p = document.createElementNS(SVG_NS, "path");
+        p.setAttribute("fill", "none");
+        p.setAttribute("stroke", "#2eb886");
+        p.setAttribute("stroke-width", "2");
+        p.setAttribute("stroke-linecap", "round");
+        p.setAttribute("stroke-opacity", "0.58");
+        p.setAttribute("pathLength", "100");
+        p.setAttribute("stroke-dasharray", "100");
+        p.setAttribute("stroke-dashoffset", "100");
+        finaleLinesGroup.appendChild(p);
+        const dot = document.createElementNS(SVG_NS, "circle");
+        dot.setAttribute("r", "3.5");
+        dot.setAttribute("fill", "#0f7a53");
+        dot.setAttribute("stroke", "#ffffff");
+        dot.setAttribute("stroke-width", "1.5");
+        dot.style.opacity = "0";
+        finaleLinesGroup.appendChild(dot);
+        return { path: p, dot };
+      });
+
+      function setPartnerContent(peerIdx) {
+        if (activePartnerIndex === peerIdx) return;
+        activePartnerIndex = peerIdx;
+        const peer = DATA.partners[peerIdx];
+        partnerNameEl.textContent = peer.name;
+        for (let i = 0; i < 3; i++) {
+          partnerDom.pills[i].textContent = peer.selected[i];
+        }
+        for (let i = 0; i < 9; i++) {
+          partnerDom.cells[i].label.textContent = peer.words[i];
+        }
+        cachedLocal.partnerPeer = -1;
+      }
+
+      const cachedLocal = {
+        w: 0,
+        h: 0,
+        partnerPeer: -1,
+        myPills: [],
+        myCells: [],
+        partnerPills: [],
+        partnerCells: [],
+        rowBox: null,
+        layout: null
+      };
+
+      function measureLocalCenters(cardEl, pills, cells) {
+        // Temporarily reset transform without changing visibility to read true local layout offsets
+        const prevTransform = cardEl.style.transform;
+        cardEl.style.transform = "none";
+        const cardRect = cardEl.getBoundingClientRect();
+        const pillPts = pills.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.left - cardRect.left + r.width / 2, y: r.top - cardRect.top + r.height / 2 };
+        });
+        const cellPts = cells.map((c) => {
+          const r = c.el.getBoundingClientRect();
+          return { x: r.left - cardRect.left + r.width / 2, y: r.top - cardRect.top + r.height / 2 };
+        });
+        cardEl.style.transform = prevTransform;
+        return { pillPts, cellPts };
+      }
+
+      function computeLayout() {
+        const rect = arena.getBoundingClientRect();
+        const W = Math.max(320, Math.round(rect.width || window.innerWidth));
+        const H = Math.max(360, Math.round(rect.height || window.innerHeight));
+        const stacked = W < 480;
+        const touchLayout = window.matchMedia("(pointer: coarse)").matches;
+
+        bgSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        overlaySvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+        // Update crisp geometric background rings
+        const cx = W * 0.5;
+        const cy = H * 0.5;
+        const r1 = Math.min(W, H) * 0.34;
+        const r2 = Math.min(W, H) * 0.52;
+        bgRings.innerHTML =
+          `<circle cx="${cx}" cy="${cy}" r="${r1.toFixed(1)}" fill="none" stroke="rgba(15,122,83,0.065)" stroke-width="1.2"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${r2.toFixed(1)}" fill="none" stroke="rgba(46,184,134,0.08)" stroke-width="1" stroke-dasharray="4 6"/>`;
+
+        let cardW, cellH, cellFs, pillH, pillFs, cardPad, gridGap, ownerFs;
+        let topPad, bottomPad, availH;
+
+        if (stacked) {
+          topPad = 56;
+          bottomPad = 40;
+          availH = H - topPad - bottomPad;
+          cardW = Math.min(touchLayout ? 360 : 324, W - (touchLayout ? 28 : 40));
+          cardPad = 8;
+          gridGap = 4;
+          ownerFs = touchLayout ? 13 : 12;
+          pillH = touchLayout ? 25 : 22;
+          pillFs = touchLayout ? 12.5 : 10.5;
+          const stackGap = H >= 475 ? 28 : 20;
+          const maxCardH = Math.floor((availH - stackGap - 6) / 2);
+          cellH = Math.max(27, Math.min(touchLayout ? 42 : 38, Math.floor((maxCardH - (touchLayout ? 56 : 52)) / 3)));
+          cellFs = touchLayout ? 14 : W >= 400 ? 12.5 : 12;
+        } else {
+          topPad = 56;
+          bottomPad = 40;
+          availH = H - topPad - bottomPad;
+          const stageW = Math.min(touchLayout ? 820 : 760, W - (touchLayout ? 24 : 40));
+          const sideGap = Math.round(Math.max(24, Math.min(64, stageW * 0.085)));
+          cardW = Math.min(touchLayout ? 360 : 312, Math.floor((stageW - sideGap) / 2));
+          cardPad = W >= 560 ? 11 : 9;
+          gridGap = W >= 560 ? 5 : 4;
+          ownerFs = touchLayout ? 14 : W >= 560 ? 13 : 12;
+          pillH = touchLayout ? 28 : W >= 560 ? 25 : 23;
+          pillFs = touchLayout ? (cardW >= 260 ? 12.5 : 11) : W >= 560 ? 11 : 10.5;
+          const maxCellByH = Math.floor((availH - 96) / 3);
+          const targetCell = Math.floor(cardW * 0.168);
+          cellH = Math.max(33, Math.min(touchLayout ? 56 : 52, Math.min(targetCell, maxCellByH)));
+          cellFs = touchLayout ? (cardW >= 260 ? 15 : 13) : cardW >= 260 ? 13 : cardW >= 225 ? 12 : 11;
+        }
+
+        // Align card width so 3 grid columns divide to exact integer CSS px
+        const innerGridW = cardW - 2 - cardPad * 2 - gridGap * 2;
+        cardW -= ((innerGridW % 3) + 3) % 3;
+
+        myCard.classList.toggle("motion-card--compact", stacked);
+        partnerCard.classList.toggle("motion-card--compact", stacked);
+
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty("--cell-h", cellH + "px");
+        rootStyle.setProperty("--cell-fs", cellFs + "px");
+        rootStyle.setProperty("--pill-h", pillH + "px");
+        rootStyle.setProperty("--pill-fs", pillFs + "px");
+        rootStyle.setProperty("--card-pad", cardPad + "px");
+        rootStyle.setProperty("--grid-gap", gridGap + "px");
+        rootStyle.setProperty("--owner-fs", ownerFs + "px");
+
+        const selectW = Math.min(touchLayout ? 360 : 324, W - (touchLayout ? 24 : 36));
+        selectPanel.style.width = selectW + "px";
+        const prevSelectLeft = selectPanel.style.left;
+        const prevSelectTop = selectPanel.style.top;
+        const prevSelectTransform = selectPanel.style.transform;
+        selectPanel.style.left = "0px";
+        selectPanel.style.top = "0px";
+        selectPanel.style.transform = "none";
+        const selectH = selectPanel.offsetHeight;
+        const selectPos = {
+          x: Math.round((W - selectW) / 2),
+          y: Math.round(topPad + Math.max(4, (availH - selectH) / 2))
+        };
+        selectPanel.style.left = prevSelectLeft;
+        selectPanel.style.top = prevSelectTop;
+        selectPanel.style.transform = prevSelectTransform;
+
+        myCard.style.width = cardW + "px";
+        partnerCard.style.width = cardW + "px";
+
+        const prevMyLeft = myCard.style.left;
+        const prevMyTop = myCard.style.top;
+        const prevMyTransform = myCard.style.transform;
+        const prevPartnerLeft = partnerCard.style.left;
+        const prevPartnerTop = partnerCard.style.top;
+        const prevPartnerTransform = partnerCard.style.transform;
+        myCard.style.left = "0px";
+        myCard.style.top = "0px";
+        myCard.style.transform = "none";
+        partnerCard.style.left = "0px";
+        partnerCard.style.top = "0px";
+        partnerCard.style.transform = "none";
+
+        const cardH = myCard.offsetHeight;
+
+        const prevCopyLeft = finaleCopy.style.left;
+        const prevCopyTop = finaleCopy.style.top;
+        const prevCopyTransform = finaleCopy.style.transform;
+        finaleCopy.style.left = "0px";
+        finaleCopy.style.top = "0px";
+        finaleCopy.style.transform = "none";
+
+        let myCenterPos, mySidePos, partnerSidePos;
+        let finaleBoardPos, finaleNodes, finaleCopyPos, finaleCopyFs;
+
+        if (stacked) {
+          const stackGap = Math.max(18, Math.min(30, availH - cardH * 2 - 8));
+          const totalStackH = cardH * 2 + stackGap;
+          const startY = topPad + Math.max(2, Math.round((availH - totalStackH) / 2));
+          const centerX = Math.round((W - cardW) / 2);
+          myCenterPos = { x: centerX, y: Math.round(topPad + (availH - cardH) / 2), s: 1 };
+          mySidePos = { x: Math.max(14, centerX - 6), y: startY, s: 1 };
+          partnerSidePos = { x: Math.min(W - cardW - 14, centerX + 6), y: startY + cardH + stackGap, s: 1 };
+
+          // Finale layout (stacked): 2 nodes on top, board center, headline below
+          const nodeH = 34;
+          const copyFs = W >= 400 ? 19 : 18;
+          finaleCopyFs = copyFs;
+          finaleCopy.style.fontSize = finaleCopyFs + "px";
+          const copyW = Math.round(finaleCopy.offsetWidth || 180);
+          const finaleBoardH = cardH;
+          const blockH = nodeH + 22 + finaleBoardH + 18 + 26;
+          const fStartY = topPad + Math.max(0, Math.round((availH - blockH) / 2));
+          const fBoardX = centerX;
+          const fBoardY = fStartY + nodeH + 22;
+          finaleBoardPos = { x: fBoardX, y: fBoardY, s: 1 };
+
+          // Ensure partner nodes avoid top-right pause button (W - 56)
+          const nodeW0 = Math.round(finaleNode0.offsetWidth || 88);
+          const nodeW1 = Math.round(finaleNode1.offsetWidth || 88);
+          const nodeGap = 18;
+          const pairW = nodeW0 + nodeGap + nodeW1;
+          const pairLeft = Math.min(Math.round((W - pairW) / 2), W - pairW - 58);
+          const safePairLeft = Math.max(14, pairLeft);
+          finaleNodes = [
+            { x: safePairLeft, y: fStartY, w: nodeW0, h: nodeH, anchorX: fBoardX + cardW * 0.28, anchorY: fBoardY },
+            { x: safePairLeft + nodeW0 + nodeGap, y: fStartY, w: nodeW1, h: nodeH, anchorX: fBoardX + cardW * 0.72, anchorY: fBoardY }
+          ];
+          finaleCopyPos = { x: Math.round((W - copyW) / 2), y: fBoardY + finaleBoardH + 18 };
+        } else {
+          const stageW = Math.min(touchLayout ? 820 : 760, W - (touchLayout ? 24 : 40));
+          const sideGap = stageW - cardW * 2;
+          const startX = Math.round((W - stageW) / 2);
+          const sideY = Math.round(topPad + Math.max(8, (availH - cardH) / 2));
+          myCenterPos = { x: Math.round((W - cardW) / 2), y: sideY, s: 1 };
+          mySidePos = { x: startX, y: sideY, s: 1 };
+          partnerSidePos = { x: startX + cardW + sideGap, y: sideY, s: 1 };
+
+          // Finale layout (side-by-side): 김민수 (left) -- Board (center) -- 박서연 (right), headline below
+          const copyFs = W >= 620 ? 22 : W >= 540 ? 20 : 18.5;
+          finaleCopyFs = copyFs;
+          finaleCopy.style.fontSize = finaleCopyFs + "px";
+          const copyW = Math.round(finaleCopy.offsetWidth || 206);
+          const finaleBlockH = cardH + 22 + 30;
+          const fBoardY = Math.round(topPad + Math.max(4, (availH - finaleBlockH) / 2));
+          const fBoardX = Math.round((W - cardW) / 2);
+          finaleBoardPos = { x: fBoardX, y: fBoardY, s: 1 };
+
+          const nodeW0 = Math.round(finaleNode0.offsetWidth || 92);
+          const nodeW1 = Math.round(finaleNode1.offsetWidth || 92);
+          const nodeH = Math.round(finaleNode0.offsetHeight || 34);
+          const sideSpace = fBoardX;
+          const edgeGap = Math.max(16, Math.min(44, Math.round((sideSpace - nodeW0) * 0.55)));
+          const leftNodeX = Math.max(12, fBoardX - edgeGap - nodeW0);
+          const rightNodeX = Math.min(W - nodeW1 - 12, fBoardX + cardW + edgeGap);
+          const nodeY = Math.round(fBoardY + cardH * 0.44 - nodeH / 2);
+          finaleNodes = [
+            { x: leftNodeX, y: nodeY, w: nodeW0, h: nodeH, anchorX: fBoardX, anchorY: fBoardY + cardH * 0.44 },
+            { x: rightNodeX, y: nodeY, w: nodeW1, h: nodeH, anchorX: fBoardX + cardW, anchorY: fBoardY + cardH * 0.44 }
+          ];
+          finaleCopyPos = { x: Math.round((W - copyW) / 2), y: fBoardY + cardH + 20 };
+        }
+
+        finaleCopy.style.left = prevCopyLeft;
+        finaleCopy.style.top = prevCopyTop;
+        finaleCopy.style.transform = prevCopyTransform;
+
+        // Measure Row-1 bingo box inside my-grid-wrap
+        const wrapRect = document.getElementById("my-grid-wrap").getBoundingClientRect();
+        const c0 = myDom.cells[0].el.getBoundingClientRect();
+        const c2 = myDom.cells[2].el.getBoundingClientRect();
+        const rowSvgW = Math.round(wrapRect.width);
+        const rowSvgH = Math.round(wrapRect.height);
+        bingoRowSvg.setAttribute("viewBox", `0 0 ${rowSvgW} ${rowSvgH}`);
+        const rowY = c0.top - wrapRect.top + c0.height / 2;
+        const rowX1 = c0.left - wrapRect.left + c0.width * 0.18;
+        const rowX2 = c2.left - wrapRect.left + c2.width * 0.82;
+        bingoRowFrame.setAttribute("x", "-4");
+        bingoRowFrame.setAttribute("y", (c0.top - wrapRect.top - 4).toFixed(1));
+        bingoRowFrame.setAttribute("width", (rowSvgW + 8).toFixed(1));
+        bingoRowFrame.setAttribute("height", (c0.height + 8).toFixed(1));
+        bingoRowGlow.setAttribute("x1", rowX1.toFixed(1));
+        bingoRowGlow.setAttribute("y1", rowY.toFixed(1));
+        bingoRowGlow.setAttribute("x2", rowX2.toFixed(1));
+        bingoRowGlow.setAttribute("y2", rowY.toFixed(1));
+        bingoRowBeam.setAttribute("x1", rowX1.toFixed(1));
+        bingoRowBeam.setAttribute("y1", rowY.toFixed(1));
+        bingoRowBeam.setAttribute("x2", rowX2.toFixed(1));
+        bingoRowBeam.setAttribute("y2", rowY.toFixed(1));
+
+        // Cache local pill & cell coordinates for myCard
+        const myLocal = measureLocalCenters(myCard, myDom.pills, myDom.cells);
+        myCard.style.left = prevMyLeft;
+        myCard.style.top = prevMyTop;
+        myCard.style.transform = prevMyTransform;
+        partnerCard.style.left = prevPartnerLeft;
+        partnerCard.style.top = prevPartnerTop;
+        partnerCard.style.transform = prevPartnerTransform;
+
+        cachedLocal.w = W;
+        cachedLocal.h = H;
+        cachedLocal.partnerPeer = -1;
+        cachedLocal.myPills = myLocal.pillPts;
+        cachedLocal.myCells = myLocal.cellPts;
+        cachedLocal.layout = {
+          W, H, stacked, cardW, cardH, selectPos,
+          myCenterPos, mySidePos, partnerSidePos,
+          finaleBoardPos, finaleNodes, finaleCopyPos
+        };
+      }
+
+      function ensureLayout(peerIdx) {
+        const rect = arena.getBoundingClientRect();
+        const W = Math.max(320, Math.round(rect.width || window.innerWidth));
+        const H = Math.max(360, Math.round(rect.height || window.innerHeight));
+        if (!cachedLocal.layout || cachedLocal.w !== W || cachedLocal.h !== H) {
+          computeLayout();
+        }
+        setPartnerContent(peerIdx);
+        if (cachedLocal.partnerPeer !== peerIdx) {
+          const pLocal = measureLocalCenters(partnerCard, partnerDom.pills, partnerDom.cells);
+          cachedLocal.partnerPills = pLocal.pillPts;
+          cachedLocal.partnerCells = pLocal.cellPts;
+          cachedLocal.partnerPeer = peerIdx;
+        }
+        return cachedLocal;
+      }
+
+      function quadPoint(sx, sy, cx, cy, tx, ty, u) {
+        const inv = 1 - u;
+        return {
+          x: inv * inv * sx + 2 * inv * u * cx + u * u * tx,
+          y: inv * inv * sy + 2 * inv * u * cy + u * u * ty
+        };
+      }
+
+      function flightCurve(sx, sy, tx, ty, outbound, layout) {
+        if (layout.stacked) {
+          const mx = (sx + tx) / 2;
+          const my = (sy + ty) / 2;
+          const cx = outbound
+            ? Math.min(layout.W - 36, Math.max(sx, tx) + 52)
+            : Math.max(36, Math.min(sx, tx) - 52);
+          return { cx, cy: my };
+        }
+        const mx = (sx + tx) / 2;
+        const my = (sy + ty) / 2;
+        const dist = Math.hypot(tx - sx, ty - sy);
+        const lift = Math.max(50, Math.min(92, dist * 0.28));
+        if (outbound) {
+          const targetPeak = Math.max(38, Math.min(sy, ty) - lift * 0.72);
+          return { cx: mx, cy: 2 * targetPeak - my };
+        }
+        const targetDip = Math.min(layout.H - 48, Math.max(sy, ty) + lift * 0.62);
+        return { cx: mx, cy: 2 * targetDip - my };
+      }
+
+      let now = 0;
+
+      function draw(t) {
+        now = Math.max(0, Math.min(FILM_DURATION, t));
+        const clampedT = Math.min(FILM_DURATION - 0.0001, now);
+        const phase = PHASES.find((p) => clampedT < p.end) || PHASES[PHASES.length - 1];
+        const peerIdx = phase.peer;
+        const peer = DATA.partners[peerIdx];
+        const cache = ensureLayout(peerIdx);
+        const layout = cache.layout;
+        const pillActivationTimes = [0.45, 1.2, 1.95];
+
+        // 0. Select Keywords Panel (visible strictly during 0 ~ 3.4s select phase)
+        if (phase.mode === "select") {
+          const selectFade = clampedT <= 3.22 ? 1 : Math.max(0, 1 - easeOutCubic((clampedT - 3.22) / 0.18));
+          selectPanel.style.visibility = "visible";
+          selectPanel.style.opacity = selectFade.toFixed(3);
+          placeElement(selectPanel, layout.selectPos.x, layout.selectPos.y, 1, false);
+
+          const selectedCount = pillActivationTimes.filter((pt) => clampedT >= pt).length;
+          selectCountEl.textContent = `${selectedCount}/3 선택`;
+          selectCountEl.className = "select-count" + (selectedCount === 3 ? " select-count--done" : "");
+          selectPanel.dataset.selectedCount = String(selectedCount);
+
+          for (let k = 0; k < selectChips.length; k++) {
+            const chip = selectChips[k];
+            const selIdx = DATA.selected.indexOf(chip.word);
+            const isSelected = selIdx >= 0 && clampedT >= pillActivationTimes[selIdx];
+            chip.el.className = "select-chip" + (isSelected ? " select-chip--selected" : "");
+            chip.el.dataset.selected = isSelected ? "true" : "false";
+            chip.path.setAttribute("d", isSelected ? CHECK_PATH : PLUS_PATH);
+            chip.path.setAttribute("stroke", isSelected ? "#ffffff" : "rgba(15, 122, 83, 0.5)");
+
+            if (isSelected && clampedT >= pillActivationTimes[selIdx] && clampedT < pillActivationTimes[selIdx] + 0.38) {
+              const pop = (clampedT - pillActivationTimes[selIdx]) / 0.38;
+              const s = 1 + 0.07 * Math.sin(pop * Math.PI);
+              chip.el.style.willChange = "transform";
+              chip.el.style.transform = `scale(${s.toFixed(3)})`;
+            } else {
+              chip.el.style.transform = "";
+              chip.el.style.willChange = "";
+            }
+          }
+        } else {
+          selectPanel.style.visibility = "hidden";
+          selectPanel.style.opacity = "0";
+          selectPanel.style.transform = "";
+          selectPanel.style.willChange = "";
+          for (let k = 0; k < selectChips.length; k++) {
+            selectChips[k].el.style.transform = "";
+            selectChips[k].el.style.willChange = "";
+          }
+        }
+
+        // 1. Compute card positions, visibility & opacities
+        let myX = layout.mySidePos.x;
+        let myY = layout.mySidePos.y;
+        let myOpacity = 1;
+        let myMoving = false;
+        let partnerX = layout.partnerSidePos.x;
+        let partnerY = layout.partnerSidePos.y;
+        let partnerOpacity = 0;
+        let partnerScale = 1;
+        let partnerMoving = false;
+
+        if (phase.mode === "select") {
+          myX = layout.myCenterPos.x;
+          myY = layout.myCenterPos.y;
+          myOpacity = 0;
+          partnerOpacity = 0;
+        } else if (phase.mode === "send" && peerIdx === 0) {
+          const moveP = easeInOutCubic((clampedT - 3.4) / 0.75);
+          myX = lerp(layout.myCenterPos.x, layout.mySidePos.x, moveP);
+          myY = lerp(layout.myCenterPos.y, layout.mySidePos.y, moveP);
+          myOpacity = easeOutCubic((clampedT - 3.38) / 0.18);
+          myMoving = clampedT < 4.15;
+
+          const enterP = easeOutCubic((clampedT - 3.55) / 0.6);
+          partnerOpacity = enterP;
+          partnerScale = lerp(0.94, 1, enterP);
+          partnerX = layout.partnerSidePos.x + (layout.stacked ? 0 : lerp(18, 0, enterP));
+          partnerY = layout.partnerSidePos.y + (layout.stacked ? lerp(16, 0, enterP) : 0);
+          partnerMoving = clampedT >= 3.55 && clampedT < 4.15;
+        } else if (phase.mode === "swap") {
+          const p = (clampedT - phase.start) / (phase.end - phase.start);
+          partnerMoving = true;
+          if (p < 0.45) {
+            // Exiting Kim Minsoo
+            const outP = easeOutCubic(p / 0.45);
+            setPartnerContent(0);
+            ensureLayout(0);
+            partnerOpacity = 1 - outP;
+            partnerScale = lerp(1, 0.94, outP);
+            partnerX = layout.partnerSidePos.x + (layout.stacked ? 0 : lerp(0, 18, outP));
+            partnerY = layout.partnerSidePos.y + (layout.stacked ? lerp(0, 14, outP) : 0);
+          } else {
+            // Entering Park Seoyeon
+            const inP = easeOutCubic((p - 0.45) / 0.55);
+            setPartnerContent(1);
+            ensureLayout(1);
+            partnerOpacity = inP;
+            partnerScale = lerp(0.94, 1, inP);
+            partnerX = layout.partnerSidePos.x + (layout.stacked ? 0 : lerp(18, 0, inP));
+            partnerY = layout.partnerSidePos.y + (layout.stacked ? lerp(14, 0, inP) : 0);
+          }
+        } else if (phase.mode === "finale") {
+          const fp = easeInOutCubic((clampedT - 16.4) / 0.6);
+          myX = lerp(layout.mySidePos.x, layout.finaleBoardPos.x, fp);
+          myY = lerp(layout.mySidePos.y, layout.finaleBoardPos.y, fp);
+          myMoving = clampedT < 17.0;
+          partnerOpacity = Math.max(0, 1 - easeOutCubic((clampedT - 16.4) / 0.3));
+          partnerScale = lerp(1, 0.94, 1 - partnerOpacity);
+          partnerMoving = partnerOpacity > 0.001;
+        } else {
+          partnerOpacity = 1;
+        }
+
+        myCard.style.visibility = phase.mode === "select" ? "hidden" : "visible";
+        myCard.style.opacity = myOpacity.toFixed(3);
+        placeElement(myCard, myX, myY, 1, myMoving);
+
+        const partnerVisible = partnerOpacity > 0.001;
+        partnerCard.style.visibility = partnerVisible ? "visible" : "hidden";
+        partnerCard.style.opacity = partnerOpacity.toFixed(3);
+        placeElement(partnerCard, partnerX, partnerY, partnerScale, partnerVisible && partnerMoving);
+
+        // 2. My 3 outbound pills state (all active once board appears at 3.4s)
+        for (let j = 0; j < 3; j++) {
+          const pillEl = myDom.pills[j];
+          const active = phase.mode !== "select" || clampedT >= pillActivationTimes[j];
+          pillEl.className = "kw-pill " + (active ? "kw-pill--mine-active" : "kw-pill--mine-idle");
+          pillEl.style.transform = "";
+          pillEl.style.willChange = "";
+        }
+
+        // 3. Determine accumulated filled cells & active flight choreography
+        const swapOutMinsoo = phase.mode === "swap" && ((clampedT - phase.start) / (phase.end - phase.start)) < 0.45;
+        const visiblePeer = swapOutMinsoo ? 0 : peerIdx;
+        const baseMine = phase.mode === "finale"
+          ? [...new Set(DATA.partners.flatMap((p) => matches(DATA.my, p.selected)))]
+          : peerIdx === 0
+            ? []
+            : [...new Set(matches(DATA.my, DATA.partners[0].selected))];
+
+        let mine = [...baseMine];
+        let recipient = [];
+        const myJustLanded = {};
+        const partnerJustLanded = {};
+        const launchingMyPill = [false, false, false];
+        const launchingPartnerPill = [false, false, false];
+
+        if (swapOutMinsoo) {
+          recipient = matches(DATA.partners[0].words, DATA.selected);
+        } else if ((phase.mode === "receive" || phase.mode === "finale") && activePartnerIndex === peerIdx) {
+          recipient = matches(peer.words, DATA.selected);
+        }
+
+        // Flight windows:
+        // Peer 0 send:    4.20 .. 6.00 (stagger 0.35, dur 1.10)
+        // Peer 0 receive: 6.80 .. 8.60 (stagger 0.35, dur 1.10)
+        // Peer 1 send:    10.75 .. 12.45 (stagger 0.35, dur 1.00)
+        // Peer 1 receive: 13.20 .. 14.90 (stagger 0.35, dur 1.00)
+        let flightStart = 0;
+        let flightDur = 1.05;
+        let flightStagger = 0.35;
+        let outbound = false;
+        let hasFlights = false;
+
+        if (phase.mode === "send") {
+          hasFlights = true;
+          outbound = true;
+          flightStart = peerIdx === 0 ? 4.2 : 10.75;
+          flightDur = peerIdx === 0 ? 1.1 : 1.0;
+        } else if (phase.mode === "receive") {
+          hasFlights = true;
+          outbound = false;
+          flightStart = peerIdx === 0 ? 6.8 : 13.2;
+          flightDur = peerIdx === 0 ? 1.1 : 1.0;
+        }
+
+        const flightWords = hasFlights ? (outbound ? DATA.selected : peer.selected) : [];
+
+        for (let j = 0; j < 3; j++) {
+          const tokenEl = flightTokens[j];
+          const trailEl = arcTrails[j];
+          if (!hasFlights || j >= flightWords.length) {
+            tokenEl.style.opacity = "0";
+            tokenEl.style.transform = "";
+            tokenEl.style.willChange = "";
+            trailEl.style.opacity = "0";
+            continue;
+          }
+
+          const word = flightWords[j];
+          const t0 = flightStart + j * flightStagger;
+          const t1 = t0 + flightDur;
+          const rawQ = (clampedT - t0) / flightDur;
+          const targetWords = outbound ? peer.words : DATA.my;
+          const targetIdx = targetWords.indexOf(word);
+
+          if (rawQ >= 1 && targetIdx >= 0) {
+            if (outbound) {
+              if (!recipient.includes(targetIdx)) recipient.push(targetIdx);
+              partnerJustLanded[targetIdx] = clampedT - t1;
+            } else {
+              if (!mine.includes(targetIdx)) mine.push(targetIdx);
+              myJustLanded[targetIdx] = clampedT - t1;
+            }
+          }
+
+          if (rawQ > 0 && rawQ < 1.35 && targetIdx >= 0) {
+            const originLocal = outbound ? cache.myPills[j] : cache.partnerPills[j];
+            const destLocal = outbound ? cache.partnerCells[targetIdx] : cache.myCells[targetIdx];
+            const sx = (outbound ? myX : partnerX) + originLocal.x;
+            const sy = (outbound ? myY : partnerY) + originLocal.y;
+            const tx = (outbound ? partnerX : myX) + destLocal.x;
+            const ty = (outbound ? partnerY : myY) + destLocal.y;
+            const { cx, cy } = flightCurve(sx, sy, tx, ty, outbound, layout);
+
+            trailEl.setAttribute("d", `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`);
+            trailEl.setAttribute("stroke", outbound ? "rgba(15, 122, 83, 0.34)" : "rgba(46, 184, 134, 0.44)");
+            trailEl.setAttribute("stroke-width", "2.2");
+
+            if (rawQ < 1) {
+              if (outbound) launchingMyPill[j] = true;
+              else launchingPartnerPill[j] = true;
+
+              const q = easeInOutCubic(rawQ);
+              const pt = quadPoint(sx, sy, cx, cy, tx, ty, q);
+              const fadeEdge = rawQ < 0.12 ? rawQ / 0.12 : rawQ > 0.88 ? (1 - rawQ) / 0.12 : 1;
+              const arcScale = 0.94 + 0.12 * Math.sin(q * Math.PI);
+
+              tokenEl.textContent = word;
+              tokenEl.className = "flight-token " + (outbound ? "flight-token--out" : "flight-token--in");
+              tokenEl.style.opacity = fadeEdge.toFixed(3);
+              tokenEl.style.willChange = "transform, opacity";
+              tokenEl.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${arcScale.toFixed(3)})`;
+
+              trailEl.setAttribute("stroke-dashoffset", (100 * (1 - q)).toFixed(2));
+              trailEl.style.opacity = Math.min(1, fadeEdge * 1.1).toFixed(3);
+            } else {
+              tokenEl.style.opacity = "0";
+              tokenEl.style.transform = "";
+              tokenEl.style.willChange = "";
+              const fadeTrail = 1 - (rawQ - 1) / 0.35;
+              trailEl.setAttribute("stroke-dashoffset", "0");
+              trailEl.style.opacity = Math.max(0, fadeTrail).toFixed(3);
+            }
+          } else {
+            tokenEl.style.opacity = "0";
+            tokenEl.style.transform = "";
+            tokenEl.style.willChange = "";
+            trailEl.style.opacity = "0";
+          }
+        }
+
+        // Launch highlight on pills
+        for (let j = 0; j < 3; j++) {
+          myDom.pills[j].classList.toggle("kw-pill--launching", launchingMyPill[j]);
+          partnerDom.pills[j].classList.toggle("kw-pill--launching", launchingPartnerPill[j]);
+        }
+
+        // 4. Bingo Row 1 Highlight state (indices 0, 1, 2)
+        const hasBingo = mine.includes(0) && mine.includes(1) && mine.includes(2);
+        const bingoSweepStart = 14.95;
+        const bingoP = hasBingo ? easeOutCubic((clampedT - bingoSweepStart) / 0.6) : 0;
+
+        for (let i = 0; i < 9; i++) {
+          const cellObj = myDom.cells[i];
+          const filled = mine.includes(i);
+          const isWinCell = hasBingo && i < 3 && bingoP > 0.12;
+          cellObj.el.className = "board-cell" + (
+            isWinCell
+              ? " board-cell--bingo"
+              : filled
+                ? " board-cell--filled-mine"
+                : ""
+          );
+
+          const sinceLand = myJustLanded[i];
+          if (sinceLand !== undefined && sinceLand >= 0 && sinceLand < 0.48) {
+            const lp = sinceLand / 0.48;
+            const s = 1 + 0.08 * Math.sin(lp * Math.PI);
+            cellObj.el.style.willChange = "transform";
+            cellObj.el.style.transform = `scale(${s.toFixed(3)})`;
+            cellObj.ripple.style.opacity = (1 - lp).toFixed(3);
+            cellObj.ripple.style.transform = `scale(${(1 + 0.22 * lp).toFixed(3)})`;
+          } else if (isWinCell && bingoP < 1) {
+            const wp = clamp01((bingoP - i * 0.12) / 0.6);
+            const s = 1 + 0.06 * Math.sin(wp * Math.PI);
+            cellObj.el.style.willChange = "transform";
+            cellObj.el.style.transform = `scale(${s.toFixed(3)})`;
+            cellObj.ripple.style.opacity = "0";
+            cellObj.ripple.style.transform = "";
+          } else {
+            cellObj.el.style.transform = "";
+            cellObj.el.style.willChange = "";
+            cellObj.ripple.style.opacity = "0";
+            cellObj.ripple.style.transform = "";
+          }
+        }
+
+        // Row-1 Bingo Line SVG inside my board
+        if (hasBingo && bingoP > 0) {
+          const len = 100;
+          bingoRowBeam.setAttribute("pathLength", String(len));
+          bingoRowBeam.setAttribute("stroke-dasharray", String(len));
+          bingoRowBeam.setAttribute("stroke-dashoffset", (len * (1 - bingoP)).toFixed(2));
+          bingoRowBeam.setAttribute("opacity", Math.min(1, bingoP * 1.4).toFixed(3));
+          bingoRowGlow.setAttribute("pathLength", String(len));
+          bingoRowGlow.setAttribute("stroke-dasharray", String(len));
+          bingoRowGlow.setAttribute("stroke-dashoffset", (len * (1 - bingoP)).toFixed(2));
+          bingoRowGlow.setAttribute("opacity", (0.18 * bingoP).toFixed(3));
+          bingoRowFrame.setAttribute("opacity", (0.58 * bingoP).toFixed(3));
+        } else {
+          bingoRowBeam.setAttribute("opacity", "0");
+          bingoRowGlow.setAttribute("opacity", "0");
+          bingoRowFrame.setAttribute("opacity", "0");
+        }
+
+        // Update Partner cells
+        for (let i = 0; i < 9; i++) {
+          const cellObj = partnerDom.cells[i];
+          const filled = recipient.includes(i);
+          cellObj.el.className = "board-cell" + (filled ? " board-cell--filled-partner" : "");
+          const sinceLand = partnerJustLanded[i];
+          if (sinceLand !== undefined && sinceLand >= 0 && sinceLand < 0.45) {
+            const lp = sinceLand / 0.45;
+            const s = 1 + 0.07 * Math.sin(lp * Math.PI);
+            cellObj.el.style.willChange = "transform";
+            cellObj.el.style.transform = `scale(${s.toFixed(3)})`;
+            cellObj.ripple.style.opacity = (1 - lp).toFixed(3);
+            cellObj.ripple.style.transform = `scale(${(1 + 0.2 * lp).toFixed(3)})`;
+          } else {
+            cellObj.el.style.transform = "";
+            cellObj.el.style.willChange = "";
+            cellObj.ripple.style.opacity = "0";
+            cellObj.ripple.style.transform = "";
+          }
+        }
+
+        // 5. Finale Elements (2 connected partners + single closing headline)
+        const fNodesReveal = phase.mode === "finale" ? easeOutCubic((clampedT - 16.58) / 0.42) : 0;
+        const fCopyReveal = phase.mode === "finale" ? easeOutCubic((clampedT - 16.68) / 0.36) : 0;
+
+        [finaleNode0, finaleNode1].forEach((nodeEl, idx) => {
+          const spec = layout.finaleNodes[idx];
+          const conn = finaleLines[idx];
+          if (fNodesReveal <= 0) {
+            nodeEl.style.visibility = "hidden";
+            nodeEl.style.opacity = "0";
+            nodeEl.style.transform = "";
+            nodeEl.style.willChange = "";
+            conn.path.style.opacity = "0";
+            conn.dot.style.opacity = "0";
+            return;
+          }
+          const nodeMoving = fNodesReveal < 1;
+          const yShift = lerp(8, 0, fNodesReveal);
+          nodeEl.style.visibility = "visible";
+          nodeEl.style.opacity = fNodesReveal.toFixed(3);
+          placeElement(nodeEl, spec.x, spec.y + yShift, lerp(0.92, 1, fNodesReveal), nodeMoving);
+
+          const sx = layout.stacked ? spec.x + spec.w / 2 : (idx === 0 ? spec.x + spec.w : spec.x);
+          const sy = layout.stacked ? spec.y + spec.h : spec.y + spec.h / 2;
+          const tx = spec.anchorX;
+          const ty = spec.anchorY;
+          const mx = (sx + tx) / 2;
+          const my = (sy + ty) / 2 - (layout.stacked ? 0 : 7);
+          conn.path.setAttribute("d", `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`);
+          conn.path.setAttribute("stroke-dashoffset", (100 * (1 - fNodesReveal)).toFixed(2));
+          conn.path.style.opacity = (0.78 * fNodesReveal).toFixed(3);
+          conn.dot.setAttribute("cx", tx.toFixed(1));
+          conn.dot.setAttribute("cy", ty.toFixed(1));
+          conn.dot.style.opacity = fNodesReveal.toFixed(3);
+        });
+
+        if (fCopyReveal > 0) {
+          const copyMoving = fCopyReveal < 1;
+          const cyShift = lerp(10, 0, fCopyReveal);
+          finaleCopy.style.visibility = "visible";
+          finaleCopy.style.opacity = fCopyReveal.toFixed(3);
+          placeElement(finaleCopy, layout.finaleCopyPos.x, layout.finaleCopyPos.y + cyShift, 1, copyMoving);
+        } else {
+          finaleCopy.style.visibility = "hidden";
+          finaleCopy.style.opacity = "0";
+          finaleCopy.style.transform = "";
+          finaleCopy.style.willChange = "";
+        }
+
+        // 6. Progress hairline & 4-scene dots
+        progressLine.style.width = ((now / FILM_DURATION) * 100).toFixed(2) + "%";
+        stepButtons.forEach((btn) => {
+          if (+btn.dataset.stage === phase.stage) {
+            btn.setAttribute("aria-current", "step");
+          } else {
+            btn.removeAttribute("aria-current");
+          }
+        });
+
+        // 7. Export deterministic visibleState API
+        window.visibleState = {
+          mode: phase.mode,
+          peer: visiblePeer,
+          peerName: DATA.partners[visiblePeer].name,
+          mine: [...mine].sort((a, b) => a - b),
+          recipient: [...new Set(recipient)].sort((a, b) => a - b),
+          stage: phase.stage,
+          bingoLine: hasBingo,
+          time: Number(now.toFixed(3))
+        };
+      }
+
+      if (!window.gsap) {
+        const err = document.getElementById("error");
+        err.hidden = false;
+        err.textContent = "애니메이션 라이브러리를 불러오지 못했습니다.";
+        playButton.disabled = true;
+        stepButtons.forEach((b) => { b.disabled = true; });
+        draw(FINALE_SETTLED_TIME);
+        return;
+      }
+
+      gsap.ticker.lagSmoothing(0);
+      const clock = { t: 0 };
+      const tl = gsap.timeline({
+        paused: true,
+        repeat: -1,
+        onUpdate: () => draw(clock.t)
+      });
+      tl.to(clock, { t: FILM_DURATION, duration: FILM_DURATION, ease: "none" });
+      window.timeline = tl;
+      window.filmDuration = FILM_DURATION;
+
+      function syncPlayButton(playing) {
+        iconPause.style.display = playing ? "block" : "none";
+        iconPlay.style.display = playing ? "none" : "block";
+        playButton.setAttribute("aria-label", playing ? "모션 그래픽 일시정지" : "모션 그래픽 재생");
+        playButton.setAttribute("aria-pressed", playing ? "true" : "false");
+      }
+
+      function pause() {
+        tl.pause();
+        syncPlayButton(false);
+      }
+
+      function run() {
+        tl.play();
+        syncPlayButton(true);
+      }
+
+      window.renderFrame = function (t) {
+        const clamped = Math.max(0, Math.min(FILM_DURATION, Number(t) || 0));
+        pause();
+        const tlTime = clamped >= FILM_DURATION ? FILM_DURATION - 0.0001 : clamped;
+        tl.time(tlTime, false);
+        clock.t = clamped;
+        draw(clamped);
+      };
+
+      playButton.addEventListener("click", () => {
+        if (tl.paused()) run();
+        else pause();
+      });
+
+      stepButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          window.renderFrame(+btn.dataset.t);
+        });
+      });
+
+      if (typeof ResizeObserver === "function") {
+        const ro = new ResizeObserver(() => {
+          cachedLocal.layout = null;
+          draw(now);
+        });
+        ro.observe(arena);
+      }
+      window.addEventListener("resize", () => {
+        cachedLocal.layout = null;
+        draw(now);
+      });
+
+      const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const handleReducedChange = () => {
+        if (media.matches) {
+          window.renderFrame(FINALE_SETTLED_TIME);
+        }
+      };
+      if (typeof media.addEventListener === "function") {
+        media.addEventListener("change", handleReducedChange);
+      } else if (typeof media.addListener === "function") {
+        media.addListener(handleReducedChange);
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("capture")) {
+        window.renderFrame(0);
+      } else if (media.matches) {
+        window.renderFrame(FINALE_SETTLED_TIME);
+      } else {
+        draw(0);
+        run();
+      }
+
+      window.filmReady = true;
+    })();
+  </script>
+</body>
+</html>

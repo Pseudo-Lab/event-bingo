@@ -65,6 +65,9 @@ class BingoBoards(Base):
 
     @classmethod
     async def create(cls, session: AsyncSession, user_id: int, event_id: int, board_data: dict, display_name: str | None = None):
+        # Serialize first-board creation with event rule updates.
+        from models.event import Event
+        await session.execute(select(Event.id).where(Event.id == event_id).with_for_update())
         existing = await session.execute(
             select(cls).where(cls.user_id == user_id, cls.event_id == event_id)
         )

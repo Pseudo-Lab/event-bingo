@@ -34,10 +34,10 @@ export const formatEventCaseDate = (dateStr: string) => {
 /* ── Poster Themes ───────────────────────────────────────── */
 
 export const POSTER_THEMES = [
-  { bg: "from-green-50 to-emerald-50", accent: "bg-green-200/40", text: "text-slate-900", sub: "text-green-700", date: "text-slate-500", badge: "bg-green-700 text-white" },
-  { bg: "from-sky-50 to-blue-50", accent: "bg-sky-200/40", text: "text-slate-900", sub: "text-sky-700", date: "text-slate-500", badge: "bg-sky-700 text-white" },
-  { bg: "from-violet-50 to-purple-50", accent: "bg-violet-200/40", text: "text-slate-900", sub: "text-violet-700", date: "text-slate-500", badge: "bg-violet-700 text-white" },
-  { bg: "from-amber-50 to-orange-50", accent: "bg-amber-200/40", text: "text-slate-900", sub: "text-amber-700", date: "text-slate-500", badge: "bg-amber-700 text-white" },
+  { bg: "from-[#eefaf3] to-[#dcf4e9]", accent: "bg-[#9fe3c3]/45", text: "text-[#10241d]", sub: "text-[#0b6847]", date: "text-[#355448]", badge: "bg-[#0f7a53] text-white" },
+  { bg: "from-[#eef7f7] to-[#dfeff0]", accent: "bg-[#9bd5d6]/45", text: "text-[#10241d]", sub: "text-[#0e6068]", date: "text-[#345357]", badge: "bg-[#0e6068] text-white" },
+  { bg: "from-[#f4fae8] to-[#e5f4cc]", accent: "bg-[#bfe482]/45", text: "text-[#142614]", sub: "text-[#366418]", date: "text-[#3e582a]", badge: "bg-[#366418] text-white" },
+  { bg: "from-[#fdf6ea] to-[#fae9ce]", accent: "bg-[#f3c686]/45", text: "text-[#291d11]", sub: "text-[#924a08]", date: "text-[#63482c]", badge: "bg-[#924a08] text-white" },
 ] as const;
 
 export type PosterTheme = (typeof POSTER_THEMES)[number];

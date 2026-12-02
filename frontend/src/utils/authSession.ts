@@ -3,9 +3,13 @@ export type AuthSession = {
   userName: string;
   loginId: string;
   userEmail?: string;
+  accountId?: number;
+  googleUserId?: string;
 };
 
 const AUTH_STORAGE_KEYS = {
+  accountId: "myAccountId",
+  googleUserId: "myGoogleUserId",
   userId: "myID",
   userName: "myUserName",
   loginId: "myLoginId",
@@ -54,6 +58,10 @@ const readAuthSessionFromStorage = (storage: Storage | null): AuthSession | null
     nextSession.userEmail = userEmail;
   }
 
+  const accountId = storage.getItem(AUTH_STORAGE_KEYS.accountId);
+  if (accountId && Number.isInteger(Number(accountId))) nextSession.accountId = Number(accountId);
+  const googleUserId = storage.getItem(AUTH_STORAGE_KEYS.googleUserId);
+  if (googleUserId) nextSession.googleUserId = googleUserId;
   return nextSession;
 };
 
@@ -78,6 +86,10 @@ export const setAuthSession = (session: AuthSession) => {
 
   const userEmail = normalizeAuthEmail(session.userEmail) || normalizeAuthEmail(session.loginId);
 
+  for (const key of ["accountId", "googleUserId"] as const) {
+    if (session[key] != null) window.sessionStorage.setItem(AUTH_STORAGE_KEYS[key], String(session[key]));
+    else window.sessionStorage.removeItem(AUTH_STORAGE_KEYS[key]);
+  }
   window.sessionStorage.setItem(AUTH_STORAGE_KEYS.userId, session.userId);
   window.sessionStorage.setItem(AUTH_STORAGE_KEYS.userName, session.userName);
   window.sessionStorage.setItem(AUTH_STORAGE_KEYS.loginId, session.loginId);

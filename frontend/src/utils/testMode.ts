@@ -44,6 +44,13 @@ export const syncTestModeFromUrl = (search?: string) => {
     return false;
   }
 
+  const allowPublicTestMode = import.meta.env.VITE_ALLOW_PUBLIC_TEST_MODE
+    ?.toString().trim().toLowerCase();
+  if (!allowPublicTestMode || !ENABLED_QUERY_VALUES.has(allowPublicTestMode)) {
+    window.sessionStorage.removeItem(TEST_MODE_STORAGE_KEY);
+    return false;
+  }
+
   const queryValue = parseBooleanQueryValue(
     new URLSearchParams(search ?? window.location.search).get(TEST_MODE_QUERY_KEY)
   );

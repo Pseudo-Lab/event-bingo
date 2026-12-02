@@ -100,6 +100,11 @@ async def join_event(
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="이벤트를 찾을 수 없습니다.")
 
+    try:
+        event.ensure_participant_entry_allowed()
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
+
     # 중복 참가 체크
     from sqlalchemy import select as sa_select
     existing = await db.execute(

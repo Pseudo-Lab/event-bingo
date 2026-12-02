@@ -75,6 +75,10 @@ class Event(Base):
         nullable=False,
     )
 
+    def ensure_participant_entry_allowed(self) -> None:
+        if self.restrict_before_start is not False and self.status == EventStatus.SCHEDULED:
+            raise ValueError("행사 시작 전에는 입장할 수 없습니다.")
+
     @property
     def status(self) -> EventStatus:
         """현재 시간 기준으로 이벤트 상태 계산"""
@@ -231,8 +235,16 @@ class Event(Base):
         publish_state: Optional[EventPublishState] = None,
         first_published_at: Optional[datetime] = None,
     ):
-        """이벤트 정보 수정"""
-        event = await cls.get_by_id(session, event_id)
+        """이벤트 정보 수정. 첫 빙고판 이후에는 게임 규칙을 고정한다."""
+        event = (await session.execute(select(cls).where(cls.id == event_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
+        if event is None:
+            raise ValueError("이벤트를 찾을 수 없습니다.")
+        from models.bingo.bingo_boards import BingoBoards
+        rules_changed = any(value is not None and value != getattr(event, field) for field, value in (
+            ("keywords", keywords), ("bingo_size", bingo_size), ("success_condition", success_condition),
+            ("game_mode", game_mode), ("team_size", team_size)))
+        if rules_changed and await session.scalar(select(BingoBoards.user_id).where(BingoBoards.event_id == event_id).limit(1)) is not None:
+            raise ValueError("첫 빙고판 생성 후에는 키워드·판 크기·목표·게임 모드·팀 인원을 변경할 수 없습니다.")
 
         if name is not None:
             event.name = name

@@ -300,6 +300,7 @@ def test_fetch_supabase_user_payload_uses_supabase_auth_user(monkeypatch):
     assert payload == {
         "sub": "supabase-user-id",
         "email": "admin@example.com",
+        "google_verified": False,
     }
     assert captured["url"] == "https://project.supabase.co/auth/v1/user"
     assert captured["headers"] == {

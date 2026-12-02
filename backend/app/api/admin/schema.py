@@ -12,6 +12,7 @@ EventManagerRequestStatusLiteral = Literal["pending", "approved", "rejected"]
 
 
 class AdminSessionInfo(BaseModel):
+    account_id: Optional[int] = None
     id: int
     email: str
     name: str

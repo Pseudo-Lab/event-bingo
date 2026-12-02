@@ -160,6 +160,18 @@ QA may edit tests only when:
 - the expected behavior is clear,
 - and the edit scope is narrow enough to avoid merge conflicts.
 
+## Change-Impact Review Pilot (Bingo only)
+Apply this section to behavior, authentication, or shared-contract changes; reuse the existing review, tests, and handoff rather than adding a new workflow.
+
+- Name the one or two assumptions that make the change safe. Trace affected consumers beyond direct callers: routes, account/session storage, API payloads, persisted data, retries, and cleanup when relevant.
+- For each assumption, record the highest evidence reached: assertion → code location → traced execution path → isolated executable check → running-app reproduction. Include the command/result or existing evidence and its revision. A higher stage supports only the scenario exercised; mocked login is not real Google authentication, and local evidence is not production evidence.
+- Separate findings into **confirmed defects**, **code-grounded risks**, and **unverified items**. State the trigger, impact, code location, and evidence/gap. Keep plausible security or concurrency risks even when a safe reproduction is unavailable; neither discard them nor label them confirmed. Record cleared concerns and why. The integrating contributor checks the important evidence independently.
+- If two attempted fixes relying on the same premise fail the same check, write down that premise and run an observation that distinguishes it from an alternative before a third fix. Do not confuse an interrupted tool or changed environment with the same product failure.
+- Use the benchmark checklist only when producing a performance comparison: identify the limiter and tuning, the same environment/workload, actual work executed, output correctness/error counts, repeated variation, and relevance to the user path. Mark gaps inconclusive; do not infer speed or token savings from test success.
+- Reuse evidence when code, relevant configuration, fixture, and execution context still match. Recheck only changes, failures, or missing proof. This pilot does not authorize publication, deployment, automatic PR creation/merging, new worker panels, or a new test harness.
+
+Adapted selectively from [pstack at 43fc4fd](https://github.com/cursor/plugins/tree/43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9/pstack): `blast-radius`, `interrogate`, `principle-attack-the-premise`, and conditional `benchmark-checklist`. This is a local procedure adaptation, not plugin installation.
+
 ## Security Review Timing
 Security agents should start read-only unless the Team Lead assigns a narrow security-fix scope.
 Security-impacting fixes must be coordinated with affected roles when they touch authentication, authorization, privacy-sensitive data, exports, secrets, runtime configuration, public/private API boundaries, or deployment security.

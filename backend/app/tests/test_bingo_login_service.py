@@ -20,6 +20,7 @@ async def test_register_bingo_user_allows_blank_name_for_google_bridge(
         created_payload["provider_id"] = provider_id
         return SimpleNamespace(
             user_id=9,
+            account_id=None,
             user_name=user_name,
             user_email=user_email,
             login_id="ABCD12",
@@ -62,6 +63,7 @@ async def test_login_links_verified_supabase_subject_to_exact_bridge_user(
 ):
     user = SimpleNamespace(
         user_id=9,
+            account_id=None,
         user_name="테스터",
         user_email="tester@example.com",
         login_id="ABCD12",
@@ -119,6 +121,7 @@ async def test_login_rejects_relinking_a_different_supabase_subject(
 ):
     user = SimpleNamespace(
         user_id=9,
+            account_id=None,
         user_name="테스터",
         user_email="tester@example.com",
         login_id="ABCD12",
@@ -149,8 +152,8 @@ async def test_login_rejects_relinking_a_different_supabase_subject(
 @pytest.mark.anyio
 async def test_login_rejects_password_changed_during_verification(monkeypatch):
     get_user = AsyncMock(side_effect=[
-        SimpleNamespace(password_hash="previous-hash"),
-        SimpleNamespace(password_hash="changed-hash"),
+        SimpleNamespace(account_id=None, password_hash="previous-hash"),
+        SimpleNamespace(account_id=None, password_hash="changed-hash"),
     ])
     monkeypatch.setattr("api.auth.services.bingo_login.BingoUser.get_user_by_login_id", get_user)
     monkeypatch.setattr("api.auth.services.bingo_login.BingoUser.verify_password", lambda *_: True)
@@ -163,7 +166,7 @@ async def test_login_rejects_password_changed_during_verification(monkeypatch):
 
 @pytest.mark.anyio
 async def test_wrong_password_never_reaches_identity_linking(monkeypatch):
-    get_user = AsyncMock(return_value=SimpleNamespace(password_hash="stored-hash"))
+    get_user = AsyncMock(return_value=SimpleNamespace(account_id=None, password_hash="stored-hash"))
     monkeypatch.setattr("api.auth.services.bingo_login.BingoUser.get_user_by_login_id", get_user)
     monkeypatch.setattr("api.auth.services.bingo_login.BingoUser.verify_password", lambda *_: False)
     session = SimpleNamespace(rollback=AsyncMock(), commit=AsyncMock())
@@ -171,3 +174,23 @@ async def test_wrong_password_never_reaches_identity_linking(monkeypatch):
     assert response.ok is False
     get_user.assert_awaited_once()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_legacy_login_rechecks_ownership_if_account_linked_during_password_verification(monkeypatch):
+    from fastapi import HTTPException
+    import api.auth.services.bingo_login as login_module
+    first = SimpleNamespace(account_id=None, password_hash="stored-hash")
+    linked = SimpleNamespace(account_id=42, user_id=9, password_hash="stored-hash")
+    monkeypatch.setattr(login_module.BingoUser, "get_user_by_login_id", AsyncMock(side_effect=[first, linked]))
+    monkeypatch.setattr(login_module.BingoUser, "verify_password", lambda *_: True)
+    authorize = AsyncMock(side_effect=HTTPException(status_code=401, detail="Google owner required"))
+    monkeypatch.setattr(login_module, "authorize_participant", authorize)
+    sync_email = AsyncMock()
+    monkeypatch.setattr(login_module.BingoUser, "sync_user_email", sync_email)
+    db = SimpleNamespace(rollback=AsyncMock())
+    with pytest.raises(HTTPException) as denied:
+        await LoginBingoUser(db).execute("ABC123", "password", user_email="wrong@example.invalid")
+    assert denied.value.status_code == 401
+    authorize.assert_awaited_once_with(db, 9, None)
+    sync_email.assert_not_awaited()

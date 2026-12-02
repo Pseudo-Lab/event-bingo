@@ -124,6 +124,7 @@ class AdminInvitationResult:
 
 def serialize_admin_session(admin: Admin) -> AdminSessionInfo:
     return AdminSessionInfo(
+        account_id=getattr(admin, "account_id", None),
         id=admin.id,
         email=admin.email,
         name=admin.name,
@@ -943,13 +944,13 @@ async def redact_expired_event_personal_data(
         if user.user_email != redacted_identifier:
             user.user_email = redacted_identifier
             changed = True
-        if user.login_id is not None:
+        if user.account_id is None and user.login_id is not None:
             user.login_id = None
             changed = True
-        if user.password_hash is not None:
+        if user.account_id is None and user.password_hash is not None:
             user.password_hash = None
             changed = True
-        if user.provider_id is not None:
+        if user.account_id is None and user.provider_id is not None:
             user.provider_id = None
             changed = True
         if user.umoh_id is not None:
@@ -967,7 +968,7 @@ async def redact_expired_event_personal_data(
         if user.agreement_at is not None:
             user.agreement_at = None
             changed = True
-        if user.auth_provider != ARCHIVED_AUTH_PROVIDER:
+        if user.account_id is None and user.auth_provider != ARCHIVED_AUTH_PROVIDER:
             user.auth_provider = ARCHIVED_AUTH_PROVIDER
             changed = True
 
@@ -1031,7 +1032,8 @@ async def reset_event_runtime_data(
     team_result = await session.execute(delete(Team).where(Team.event_id == event.id))
     if resettable_user_ids:
         user_result = await session.execute(
-            delete(BingoUser).where(BingoUser.user_id.in_(resettable_user_ids))
+            delete(BingoUser).where(
+                BingoUser.user_id.in_(resettable_user_ids), BingoUser.account_id.is_(None))
         )
         deleted_users = user_result.rowcount or 0
     await session.commit()

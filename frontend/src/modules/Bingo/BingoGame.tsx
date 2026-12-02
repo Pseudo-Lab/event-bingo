@@ -13,16 +13,15 @@ import {
   withSearch,
 } from "../../config/eventProfiles";
 import { useEventProfile } from "../../hooks/useEventProfile";
+import { mockIsModeEnabled } from "../../api/mockBingoApi";
 import { maybeGetSupabaseClient } from "../../lib/supabaseClient";
 import {
+  clearAuthSession,
   getAuthSession,
   normalizeAuthEmail,
   setAuthSession,
 } from "../../utils/authSession";
-import {
-  ensureBingoGoogleBridge,
-  syncBingoBridgeUserName,
-} from "../../utils/bingoGoogleBridge";
+import { ensureBingoGoogleBridge } from "../../utils/bingoGoogleBridge";
 import bingoNetworkingWordmark from "../../assets/illustrations/Bingo Networking.svg";
 import {
   BingoAlertToast,
@@ -287,12 +286,11 @@ const BingoGame = () => {
       return;
     }
 
+    // This tab's cache only: an event's display name is never written to the account profile.
     setAuthSession({
       ...authSession,
       userName: trimmedName,
     });
-
-    void syncBingoBridgeUserName(trimmedName);
   }, []);
 
   const markedKeywordCount = useMemo(
@@ -513,6 +511,7 @@ const BingoGame = () => {
         // Full reconciliation remains required because a lower sequence ID can
         // commit after a higher ID and must not be skipped forever.
         const stateResult = await getBingoState(activeUserId, eventSlug ?? undefined);
+        if (getAuthSession()?.userId !== activeUserId) return;
         const latestBoard = stateResult.board;
 
         const interactionRecords = Array.isArray(stateResult.interactions)
@@ -615,45 +614,64 @@ const BingoGame = () => {
       return;
     }
 
+    let cancelled = false;
+    const supabase = mockIsModeEnabled() ? null : maybeGetSupabaseClient();
+    let googleUserId = getAuthSession()?.googleUserId;
+    const invalidateParticipant = () => {
+      cancelled = true;
+      clearAuthSession();
+      setUserId("");
+      setBingoBoard([]);
+      bingoBoardRef.current = [];
+      setInteractionHistory([]);
+      navigate(eventHomePath, { replace: true });
+    };
+    const subscription = supabase?.auth.onAuthStateChange((_event, session) => {
+      if (!session || (googleUserId && session.user.id !== googleUserId)) {
+        invalidateParticipant();
+      }
+    }).data.subscription;
+
     const init = async () => {
       const authSession = getAuthSession();
-      const storedId = authSession?.userId ?? "";
+      let storedId = authSession?.userId ?? "";
       let storedName = authSession?.userName ?? "";
+      // Offered in the name input while this event has no saved name. Legacy and test logins keep their stored name.
+      let defaultName = storedName;
       let storedContact = resolveParticipantEmail(authSession);
 
-      if (!storedId) {
+      if (!storedId && !supabase) {
         navigate(eventHomePath, { replace: true });
         return;
       }
 
-      const supabase = maybeGetSupabaseClient();
       if (supabase) {
         try {
-          const {
-            data: { session },
-          } = await supabase.auth.getSession();
-          const sessionEmail = normalizeAuthEmail(session?.user?.email);
-
-          if (session?.user && authSession?.loginId) {
-            const bridgeResult = await ensureBingoGoogleBridge(
-              session.user,
-              eventSlug ?? undefined
-            );
-            storedName = bridgeResult.authSession.userName;
-            storedContact = resolveParticipantEmail(bridgeResult.authSession) || storedContact;
-          } else if (!storedContact && sessionEmail) {
-            storedContact = sessionEmail;
-            setAuthSession({
-              userId: storedId,
-              userName: authSession?.userName ?? storedName,
-              loginId: authSession?.loginId ?? "",
-              userEmail: sessionEmail,
-            });
+          const { data: { session } } = await supabase.auth.getSession();
+          if (cancelled) return;
+          if (!session) {
+            invalidateParticipant();
+            return;
           }
+          googleUserId = session.user.id;
+          const bridgeResult = await ensureBingoGoogleBridge(session.user, eventSlug ?? undefined);
+          if (cancelled) return;
+          storedId = bridgeResult.authSession.userId;
+          storedName = bridgeResult.authSession.userName;
+          // A Google participant starts from the current Google profile name, or an empty input without one.
+          defaultName = bridgeResult.googleProfile.displayName;
+          storedContact = resolveParticipantEmail(bridgeResult.authSession);
         } catch (error) {
-          console.warn("Failed to restore participant email from Supabase session.", error);
+          if (cancelled) return;
+          console.warn("Failed to link Google participant.", error);
+          invalidateParticipant();
+          return;
         }
+      } else if (authSession?.googleUserId) {
+        invalidateParticipant();
+        return;
       }
+      if (cancelled) return;
 
       setUserId(storedId);
       setHasKnownBoardForEvent(readBoardReadyFlag(eventSlug, storedId));
@@ -681,6 +699,7 @@ const BingoGame = () => {
         setIsBootstrapping(true);
 
         const stateResult = await getBingoState(storedId, eventSlug ?? undefined);
+        if (cancelled) return;
         const boardData = stateResult.board;
         const interactionRecords = Array.isArray(stateResult.interactions)
           ? (stateResult.interactions as InteractionRecord[])
@@ -701,7 +720,7 @@ const BingoGame = () => {
             syncSessionDisplayName(resolvedDisplayName);
           } else {
             setDisplayName("");
-            setNameInput(storedName.trim() && storedName !== "사용자 이름" ? storedName : "");
+            setNameInput(defaultName.trim() && defaultName !== "사용자 이름" ? defaultName : "");
             setNameSetupMode("existing-board");
             setNameSetupOpen(true);
           }
@@ -731,22 +750,23 @@ const BingoGame = () => {
             window.sessionStorage.removeItem(getBoardReadyStorageKey(eventSlug, storedId));
           }
           setHasKnownBoardForEvent(false);
-          enterSetupFlow(storedName);
+          enterSetupFlow(defaultName);
         }
       } catch (error) {
+        if (cancelled) return;
         console.error("Error loading user board:", error);
         // API 실패해도 셋업 플로우로 진입
         if (typeof window !== "undefined" && eventSlug) {
           window.sessionStorage.removeItem(getBoardReadyStorageKey(eventSlug, storedId));
         }
         setHasKnownBoardForEvent(false);
-        enterSetupFlow(storedName);
+        enterSetupFlow(defaultName);
       } finally {
-        setIsBootstrapping(false);
+        if (!cancelled) setIsBootstrapping(false);
       }
     };
 
-    const enterSetupFlow = (storedName: string) => {
+    const enterSetupFlow = (defaultName: string) => {
       setNameSetupMode("new-board");
       const shuffledValues = shuffleArray(cellValues);
       const initialBoard: BingoCell[] = Array(boardCellCount)
@@ -761,10 +781,14 @@ const BingoGame = () => {
       setBingoBoard(initialBoard);
       bingoBoardRef.current = initialBoard;
       setNameSetupOpen(true);
-      setNameInput(storedName);
+      setNameInput(defaultName);
     };
 
     void init();
+    return () => {
+      cancelled = true;
+      subscription?.unsubscribe();
+    };
   }, [
     boardCellCount,
     cellValues,
@@ -905,6 +929,7 @@ const BingoGame = () => {
       }
 
       const result = await createBingoBoard(storedId, boardData, eventSlug ?? undefined, displayName || undefined);
+      if (getAuthSession()?.userId !== storedId) return false;
       if (!result.ok) {
         return false;
       }
@@ -1215,6 +1240,7 @@ const BingoGame = () => {
       }
 
       const result = await updateBingoDisplayName(storedId, eventSlug, trimmed);
+      if (getAuthSession()?.userId !== storedId) return false;
       if (!result.ok) {
         showAlert(result.message || copy.alerts.nameSaveError, "error");
         return false;

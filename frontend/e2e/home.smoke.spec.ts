@@ -1,6 +1,33 @@
 import { expect, test } from "@playwright/test";
 import { mockPrivacyTemplate, mockPublicEventProfile } from "./support/bingoApi";
 
+test("unknown event prevents participant login", async ({ page }) => {
+  await page.route("**/api/events/missing-event", (route) =>
+    route.fulfill({ status: 404, json: { detail: "이벤트를 찾을 수 없습니다." } })
+  );
+  await page.goto("/event/missing-event");
+  await expect(page.getByRole("heading", { name: "행사를 찾을 수 없습니다" })).toBeVisible();
+  await expect(page.getByLabel("login form")).toHaveCount(0);
+  await page.getByRole("link", { name: "메인으로 이동" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("event entry recovers from a temporary API failure", async ({ page }) => {
+  await mockPrivacyTemplate(page);
+  await mockPublicEventProfile(page);
+  await page.route("**/api/events/bingo-networking", (route) =>
+    route.fulfill({ status: 503, json: { detail: "일시적인 연결 오류" } })
+  );
+  await page.goto("/event/bingo-networking");
+  await expect(page.getByRole("heading", { name: "행사 정보를 확인할 수 없습니다" })).toBeVisible();
+  await expect(page.getByLabel("login form")).toHaveCount(0);
+  await page.unroute("**/api/events/bingo-networking");
+  await mockPublicEventProfile(page);
+  await page.getByRole("button", { name: "새로고침" }).click();
+  await expect(page.getByRole("heading", { name: "Bingo Networking Event" })).toBeVisible();
+  await expect(page.getByLabel("login form")).toBeVisible();
+});
+
 test("public legal pages render readable policy text", async ({ page }) => {
   await page.goto("/privacy");
 
@@ -18,6 +45,8 @@ test("public legal pages render readable policy text", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /1\. 1\./ })).toHaveCount(0);
   await expect(page.getByText("계정 생성·수정 시각")).toBeVisible();
   await expect(page.getByText("최근 접속 시각")).toHaveCount(0);
+  await expect(page.getByText("로그인 식별정보")).toBeVisible();
+  await expect(page.getByText("Supabase 로그인 식별자")).toHaveCount(0);
 
   await page.goto("/terms");
 

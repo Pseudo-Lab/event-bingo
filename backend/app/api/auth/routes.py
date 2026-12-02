@@ -20,8 +20,22 @@ from api.auth.services.bingo_login import (
     LoginBingoUser,
     RegisterBingoUser,
 )
+from api.admin.auth import authenticate_google_identity, bearer_scheme
+from fastapi.security import HTTPAuthorizationCredentials
+from api.auth.participant_auth import authorize_participant
+from api.auth.schema import BingoGoogleLoginRequest
+from api.auth.services.google_login import google_participant_login
 
 auth_router = APIRouter(prefix="/auth")
+
+
+@auth_router.post("/bingo/google", response_model=BingoUser, description="공통 Google 계정으로 빙고 참가")
+async def bingo_google_login(
+    data: BingoGoogleLoginRequest,
+    session: AsyncSessionDepends,
+    identity: dict = Depends(authenticate_google_identity),
+):
+    return await google_participant_login(session, identity, data)
 
 
 def resolve_participant_search_name(board: BingoBoards | None, user: BingoUser) -> str:
@@ -59,6 +73,7 @@ async def bingo_login(
     data: BingoLoginRequest,
     login_bingo_user: LoginBingoUser = Depends(LoginBingoUser),
     supabase_identity: dict[str, str] | None = Depends(get_optional_supabase_identity),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ):
     verified_email = supabase_identity["email"] if supabase_identity else data.user_email
     provider_id = supabase_identity["provider_id"] if supabase_identity else None
@@ -68,6 +83,7 @@ async def bingo_login(
         data.event_slug,
         verified_email,
         provider_id,
+        credentials=credentials,
     )
     return res
 
@@ -109,7 +125,9 @@ async def bingo_search_participants(
 async def bingo_update_display_name(
     data: BingoUpdateDisplayNameRequest,
     session: AsyncSessionDepends = None,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ):
+    await authorize_participant(session, data.user_id, credentials)
     event = await Event.get_by_slug(session, data.event_slug)
     if not event:
         return BingoParticipantItem(ok=False, message="이벤트를 찾을 수 없습니다.")

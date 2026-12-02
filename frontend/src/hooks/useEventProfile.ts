@@ -49,7 +49,7 @@ export const useEventProfile = (eventSlug?: string | null) => {
             return;
           }
 
-          setLoadState("ready");
+          setLoadState("error");
           setErrorMessage(
             error instanceof Error ? error.message : "행사 정보를 불러오지 못했습니다."
           );

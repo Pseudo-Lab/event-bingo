@@ -1,229 +1,125 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const {
-  loginBingoUser,
-  registerBingoUser,
-  setAuthSession,
-  getAuthSession,
-  clearLegacyLocalLoginStorage,
-  updateUser,
-  getUser,
-} = vi.hoisted(() => ({
-  loginBingoUser: vi.fn(),
-  registerBingoUser: vi.fn(),
-  setAuthSession: vi.fn(),
-  getAuthSession: vi.fn(),
-  clearLegacyLocalLoginStorage: vi.fn(),
-  updateUser: vi.fn(),
-  getUser: vi.fn(),
+const mocks = vi.hoisted(() => ({
+  link: vi.fn(), set: vi.fn(), getSession: vi.fn(), updateUser: vi.fn(),
+  unsubscribe: vi.fn(), onAuthStateChange: vi.fn(),
 }));
-
-vi.mock("../api/bingo_api", () => ({
-  loginBingoUser,
-  registerBingoUser,
-}));
-
+vi.mock("../api/bingo_api", () => ({ linkBingoGoogleUser: mocks.link }));
 vi.mock("./authSession", () => ({
-  getAuthSession,
-  normalizeAuthEmail: (value?: string | null) => {
-    const trimmedValue = value?.trim() ?? "";
-    return trimmedValue.includes("@") ? trimmedValue : "";
-  },
-  setAuthSession,
+  setAuthSession: mocks.set,
+  getAuthSession: () => ({ googleUserId: "google-a" }),
+  normalizeAuthEmail: (value?: string) => value?.trim() ?? "",
 }));
-
-vi.mock("./legacyAuthStorage", () => ({
-  clearLegacyLocalLoginStorage,
-}));
-
+vi.mock("./legacyAuthStorage", () => ({ clearLegacyLocalLoginStorage: vi.fn() }));
 vi.mock("../lib/supabaseClient", () => ({
-  getSupabaseClient: () => ({
-    auth: {
-      getUser,
-      updateUser,
-    },
-  }),
-  maybeGetSupabaseClient: () => ({
-    auth: {
-      getUser,
-      updateUser,
-    },
-  }),
+  getSupabaseClient: () => ({ auth: mocks }),
+  maybeGetSupabaseClient: () => ({ auth: mocks }),
 }));
+import { ensureBingoGoogleBridge } from "./bingoGoogleBridge";
 
-import { ensureBingoGoogleBridge, syncBingoBridgeUserName } from "./bingoGoogleBridge";
+const user = {
+  id: "google-a", email: "profile@example.com",
+  user_metadata: { event_bingo_login_id: "OLD001", event_bingo_bridge_key: "legacy-secret",
+    event_bingo_user_id: "999", event_bingo_user_name: "Untrusted" },
+} as never;
+const result = { ok: true, message: "ok", user_id: 11, login_id: "SERVER",
+  user_name: null, user_email: "server@example.com", account_id: 42, is_new_user: false };
 
-const createGoogleUser = (overrides?: {
-  email?: string;
-  userMetadata?: Record<string, unknown>;
-}) => ({
-  email: overrides?.email ?? "tester@example.com",
-  user_metadata: overrides?.userMetadata ?? {},
-  identities: [
-    {
-      identity_data: {
-        full_name: "구글 닉네임",
-      },
-    },
-  ],
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.getSession.mockResolvedValue({ data: { session: { user, access_token: "token" } } });
+  mocks.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: mocks.unsubscribe } } });
+  mocks.link.mockResolvedValue(result);
 });
 
-describe("bingoGoogleBridge", () => {
-  beforeEach(() => {
-    loginBingoUser.mockReset();
-    registerBingoUser.mockReset();
-    setAuthSession.mockReset();
-    getAuthSession.mockReset();
-    clearLegacyLocalLoginStorage.mockReset();
-    updateUser.mockReset();
-    getUser.mockReset();
-
-    getAuthSession.mockReturnValue(null);
-    updateUser.mockResolvedValue({ error: null });
-    getUser.mockResolvedValue({
-      data: {
-        user: {
-          user_metadata: {},
-        },
-      },
+describe("Google participant linking", () => {
+  it("sends paired legacy proof and uses only the server identity", async () => {
+    const linked = await ensureBingoGoogleBridge(user, "event-a");
+    expect(mocks.link).toHaveBeenCalledWith("token", {
+      event_slug: "event-a", legacy_login_id: "OLD001", legacy_password: "legacy-secret",
     });
+    expect(linked.authSession).toEqual({ userId: "11", loginId: "SERVER", userName: "",
+      userEmail: "server@example.com", accountId: 42, googleUserId: "google-a" });
+    expect(linked.isNewUser).toBe(false);
+    expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
+  it.each([{}, { event_bingo_login_id: "OLD001" }, { event_bingo_bridge_key: "secret" }])(
+    "omits incomplete legacy proof: %j", async (metadata) => {
+      mocks.link.mockResolvedValue({ ...result, is_new_user: true });
+      const linked = await ensureBingoGoogleBridge({ ...user as object, user_metadata: metadata } as never);
+      expect(mocks.link).toHaveBeenCalledWith("token", {});
+      expect(linked.isNewUser).toBe(true);
+    });
+
+  it.each([false, true])("does not fall back on legacy failure (HTTP error: %s)", async (httpError) => {
+    if (httpError) mocks.link.mockRejectedValue(new Error("proof rejected"));
+    else mocks.link.mockResolvedValue({ ok: false, message: "proof rejected" });
+    await expect(ensureBingoGoogleBridge(user)).rejects.toThrow("proof rejected");
+    expect(mocks.link).toHaveBeenCalledTimes(1);
+    expect(mocks.set).not.toHaveBeenCalled();
   });
 
-  it("does not fall back to the Google profile name after bridge re-registration", async () => {
-    loginBingoUser.mockResolvedValue({
-      ok: false,
-      message: "존재하지 않는 로그인 코드입니다.",
-    });
-    registerBingoUser.mockResolvedValue({
-      ok: true,
-      message: "빙고 계정이 생성되었습니다.",
-      user_id: 11,
-      login_id: "ABCD12",
-      user_email: "tester@example.com",
-      user_name: null,
-    });
-
-    const result = await ensureBingoGoogleBridge(
-      createGoogleUser({
-        userMetadata: {
-          event_bingo_login_id: "OLD001",
-          event_bingo_bridge_key: "bridge-key",
-          event_bingo_user_name: "이전 빙고 이름",
-        },
-      }) as never,
-      "sample-event"
-    );
-
-    expect(registerBingoUser).toHaveBeenCalledWith(
-      undefined,
-      expect.any(String),
-      "sample-event",
-      "tester@example.com"
-    );
-    expect(result.isNewUser).toBe(true);
-    expect(result.authSession.userName).toBe("");
-    expect(setAuthSession).toHaveBeenCalledWith({
-      userId: "11",
-      userName: "",
-      loginId: "ABCD12",
-      userEmail: "tester@example.com",
-    });
-    expect(updateUser).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        event_bingo_user_name: "",
-      }),
-    });
+  it("rejects a signed-out or different session before sending proof", async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: null } });
+    await expect(ensureBingoGoogleBridge(user)).rejects.toThrow();
+    expect(mocks.link).not.toHaveBeenCalled();
   });
 
-  it("syncs the chosen bingo name back to Supabase bridge metadata", async () => {
-    getUser.mockResolvedValue({
-      data: {
-        user: {
-          user_metadata: {
-            event_bingo_user_name: "",
-            event_bingo_login_id: "ABCD12",
-          },
-        },
-      },
+  it("discards an in-flight response after account change", async () => {
+    mocks.link.mockImplementation(async () => {
+      mocks.onAuthStateChange.mock.calls[0][0]("SIGNED_IN", { user: { id: "google-b" } });
+      return result;
     });
-
-    await syncBingoBridgeUserName("행사 이름");
-
-    expect(updateUser).toHaveBeenCalledWith({
-      data: {
-        event_bingo_user_name: "행사 이름",
-        event_bingo_login_id: "ABCD12",
-      },
-    });
+    await expect(ensureBingoGoogleBridge(user)).rejects.toThrow();
+    expect(mocks.set).not.toHaveBeenCalled();
+    expect(mocks.unsubscribe).toHaveBeenCalled();
   });
 
-  it("skips the auth metadata update when the bingo name is unchanged", async () => {
-    getUser.mockResolvedValue({
-      data: {
-        user: {
-          user_metadata: {
-            event_bingo_user_name: "행사 이름",
-          },
-        },
-      },
-    });
+});
 
-    await syncBingoBridgeUserName("행사 이름");
+describe("Google profile name for a new event", () => {
+  const profileName = async (overrides: object) => {
+    const profileUser = { ...user as object, user_metadata: {}, ...overrides } as never;
+    mocks.getSession.mockResolvedValue({ data: { session: { user: profileUser, access_token: "token" } } });
+    return (await ensureBingoGoogleBridge(profileUser, "event-a")).googleProfile.displayName;
+  };
 
-    expect(updateUser).not.toHaveBeenCalled();
+  it.each([
+    ["full_name", { user_metadata: { full_name: " 김구글 ", name: "다른 이름" } }, "김구글"],
+    ["name", { user_metadata: { name: "Google Name" } }, "Google Name"],
+    ["identity full_name", { identities: [{ identity_data: { full_name: "신원 이름" } }] }, "신원 이름"],
+  ])("reads the %s field", async (_field, overrides, expected) => {
+    expect(await profileName(overrides)).toBe(expected);
   });
 
-  it("initializes the bridge only once for concurrent calls from the same user", async () => {
-    registerBingoUser.mockResolvedValue({
-      ok: true,
-      message: "빙고 계정이 생성되었습니다.",
-      user_id: 11,
-      login_id: "ABCD12",
-      user_email: "tester@example.com",
-      user_name: null,
-    });
-    const user = createGoogleUser() as never;
+  it.each([
+    ["no name fields", {}],
+    ["blank name fields", { user_metadata: { full_name: "  ", name: "" } }],
+    ["only an event name saved earlier", { user_metadata: { event_bingo_user_name: "예전 행사 이름" } }],
+  ])("is empty with %s instead of the email", async (_case, overrides) => {
+    expect(await profileName(overrides)).toBe("");
+    expect(mocks.updateUser).not.toHaveBeenCalled();
+  });
+});
 
-    const [first, second] = await Promise.all([
-      ensureBingoGoogleBridge(user, "sample-event"),
-      ensureBingoGoogleBridge(user, "sample-event"),
+
+describe("bridge initialization deduplication", () => {
+  it("shares one pending request for the same identity and event", async () => {
+    const first = ensureBingoGoogleBridge(user, "event-a");
+    const second = ensureBingoGoogleBridge(user, "event-a");
+    expect(second).toBe(first);
+    await Promise.all([first, second]);
+    expect(mocks.link).toHaveBeenCalledTimes(1);
+    await ensureBingoGoogleBridge(user, "event-a");
+    expect(mocks.link).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps different event requests separate", async () => {
+    await Promise.all([
+      ensureBingoGoogleBridge(user, "event-a"),
+      ensureBingoGoogleBridge(user, "event-b"),
     ]);
-
-    expect(registerBingoUser).toHaveBeenCalledTimes(1);
-    expect(updateUser).toHaveBeenCalledTimes(1);
-    expect(first).toEqual(second);
-  });
-
-  it("retries auth metadata updates with bounded backoff after 429", async () => {
-    vi.useFakeTimers();
-    registerBingoUser.mockResolvedValue({
-      ok: true,
-      message: "빙고 계정이 생성되었습니다.",
-      user_id: 11,
-      login_id: "ABCD12",
-      user_email: "tester@example.com",
-      user_name: null,
-    });
-    updateUser
-      .mockResolvedValueOnce({ error: { status: 429 } })
-      .mockResolvedValueOnce({ error: { status: 429 } })
-      .mockResolvedValueOnce({ error: null });
-
-    const initialization = ensureBingoGoogleBridge(
-      createGoogleUser() as never,
-      "rate-limited-event"
-    );
-    await vi.advanceTimersByTimeAsync(249);
-    expect(updateUser).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(updateUser).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(500);
-    await initialization;
-    expect(updateUser).toHaveBeenCalledTimes(3);
-    vi.useRealTimers();
+    expect(mocks.link).toHaveBeenCalledTimes(2);
   });
 });

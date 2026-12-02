@@ -131,6 +131,8 @@ type AdminEventAnalyticsPayload = {
 };
 
 type AdminEventPayload = {
+  game_mode?: "individual" | "team";
+  team_size?: number;
   id: number;
   slug: string;
   name: string;
@@ -184,6 +186,8 @@ type AdminEventDeleteResponse = ApiResponseBase & {
 };
 
 export type AdminEventUpsertInput = {
+  gameMode?: "individual" | "team";
+  teamSize?: number;
   name: string;
   location: string;
   eventTeam: string;
@@ -380,6 +384,8 @@ const mapAdminEvent = (payload: AdminEventPayload): AdminEvent => {
     location: payload.location,
     eventTeam: payload.event_team,
     adminEmail: payload.admin_email,
+    gameMode: payload.game_mode ?? "individual",
+    teamSize: payload.team_size ?? 1,
     boardSize: payload.board_size,
     bingoMissionCount: payload.bingo_mission_count,
     expectedAttendeeCount: payload.expected_attendee_count ?? undefined,
@@ -553,6 +559,8 @@ export const createAdminEvent = async (accessToken: string, input: AdminEventUps
         start_at: input.startAt,
         end_at: input.endAt,
         admin_email: input.adminEmail,
+        game_mode: input.gameMode,
+        team_size: input.teamSize,
         board_size: input.boardSize,
         bingo_mission_count: input.bingoMissionCount,
         expected_attendee_count: input.expectedAttendeeCount,
@@ -588,6 +596,8 @@ export const updateAdminEvent = async (
         start_at: input.startAt,
         end_at: input.endAt,
         admin_email: input.adminEmail,
+        game_mode: input.gameMode,
+        team_size: input.teamSize,
         board_size: input.boardSize,
         bingo_mission_count: input.bingoMissionCount,
         expected_attendee_count: input.expectedAttendeeCount,

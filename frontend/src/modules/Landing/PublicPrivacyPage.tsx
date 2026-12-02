@@ -16,7 +16,7 @@ const PublicPrivacyPage = () => {
       eyebrow="Privacy"
       title="Bingo Networking 개인정보처리방침"
       meta={`최종 수정일: ${PLATFORM_PRIVACY_LAST_UPDATED}`}
-      description="DevFactory 서비스 운영팀이 관리자 신청, 운영자 계정, 서비스 운영을 위해 처리하는 개인정보 기준을 안내합니다."
+      description="DevFactory 서비스 운영팀이 Google 공통 계정, 행사 주최자·관리자 계정과 서비스 운영을 위해 처리하는 개인정보 기준을 안내합니다."
     >
       <div className="space-y-6">
         <div className="rounded-[1.5rem] border border-brand-100 bg-brand-50 px-5 py-4 text-sm leading-7 text-brand-900">
